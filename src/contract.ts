@@ -1,16 +1,13 @@
 import type { ComponentType, ReactNode } from 'react';
 
-/**
- * The UI slots Bard needs from Dungeon Manager. The host's `Extension` type has none of them yet: until the core app
- * reads these fields (see DOCS.md#Host contract), an imported Bard loads but shows nothing. They are optional
- * additions to `Extension`, so the host API version does not change.
- */
+/** The UI slots Bard uses; they mirror `Extension` in Dungeon Manager (`src/systems/types.ts`). */
 export interface ToolbarItem {
   id: string;
   label: string;
   icon: ReactNode;
-  /** Called when the toolbar button is clicked. */
-  onClick: () => void;
+  /** The id of one of the extension's views: the button opens it as a tab. */
+  view?: string;
+  onClick?: () => void;
 }
 
 /** A view the host can open as a tab (like a document tab, without a file). */
@@ -35,4 +32,6 @@ export interface BardExtension {
   toolbarItems?: ToolbarItem[];
   views?: ExtensionView[];
   shell?: ShellSlot[];
+  /** Command palette commands; ids start with `<extension id>.`. */
+  commands?: { id: string; title: string; shortcut?: string; when?: () => boolean; run: () => void | Promise<void> }[];
 }

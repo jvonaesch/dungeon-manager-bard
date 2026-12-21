@@ -3,9 +3,8 @@ import type { BardExtension } from './contract';
 import { BardTab } from './ui/BardTab';
 import { PlaybackBar } from './ui/PlaybackBar';
 import { MusicIcon } from './ui/icons';
-
-/** The tab id the toolbar button opens. */
-export const BARD_VIEW = 'bard.music';
+import { BARD_COMMANDS } from './commands';
+import { BARD_VIEW } from './view';
 
 /**
  * Bard: a music extension. A toolbar icon opens the Bard tab; from there the playback bar across the bottom of the
@@ -21,11 +20,11 @@ const bard: BardExtension = {
       id: 'bard.open',
       label: 'Music',
       icon: createElement(MusicIcon),
-      // TODO(host): open the `bard.music` view as a tab once the host has the `views` slot (see DOCS.md#Host contract).
-      onClick: () => {},
+      view: BARD_VIEW,
     },
   ],
   views: [{ id: BARD_VIEW, title: 'Music', icon: createElement(MusicIcon), component: BardTab }],
+  commands: BARD_COMMANDS,
   shell: [{ id: 'bard.bar', placement: 'bottom', component: PlaybackBar }],
 };
 

@@ -12,10 +12,14 @@ export default defineConfig({
       fileName: () => 'extension.js',
     },
     rollupOptions: {
-      external: ['react', 'react/jsx-runtime'],
+      external: ['react', 'react/jsx-runtime', '@dungeon-manager/host'],
       output: {
         exports: 'named' as const,
-        globals: { react: 'DungeonManagerHost.react', 'react/jsx-runtime': 'DungeonManagerHost.jsxRuntime' },
+        globals: {
+          react: 'DungeonManagerHost.react',
+          'react/jsx-runtime': 'DungeonManagerHost.jsxRuntime',
+          '@dungeon-manager/host': 'DungeonManagerHost',
+        },
       },
     },
     cssCodeSplit: false,
