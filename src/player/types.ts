@@ -1,0 +1,42 @@
+/** One playable item, whichever provider it comes from. */
+export interface Track {
+  /** Unique inside the provider. */
+  id: string;
+  provider: string;
+  title: string;
+  artist?: string;
+  /** Seconds, when known. */
+  duration?: number;
+  /** URL the audio backend can play (a blob URL for local files). */
+  url?: string;
+}
+
+export type ProviderAuth = 'none' | 'signed-out' | 'signed-in';
+
+/**
+ * A source of music. Local files, Spotify and Deezer implement it; the player and the UI only know this interface.
+ */
+export interface MusicProvider {
+  id: string;
+  name: string;
+  /** `none` for sources that need no account (local files). */
+  auth: () => ProviderAuth;
+  /** Whether tracks of this provider can be played in the app yet. */
+  playable: boolean;
+  /** A short note for the UI, e.g. why the provider is not playable yet. */
+  note?: string;
+}
+
+/** What the player needs from an audio output (an `<audio>` element in the app, a fake in the tests). */
+export interface AudioBackend {
+  load(url: string): void;
+  play(): Promise<void>;
+  pause(): void;
+  seek(seconds: number): void;
+  setVolume(volume: number): void;
+  /** Subscribes to the backend's events; returns the unsubscribe function. */
+  on(listener: (event: BackendEvent) => void): () => void;
+}
+
+export type BackendEvent =
+  { type: 'time'; position: number; duration: number } | { type: 'ended' } | { type: 'error'; message: string };

@@ -1,0 +1,60 @@
+.bard-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.35rem 0.75rem;
+  border-top: 1px solid var(--border, currentColor);
+  background: var(--surface, Canvas);
+}
+.bard-bar__title {
+  flex: 1 1 12rem;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bard-bar__controls {
+  display: flex;
+  gap: 0.25rem;
+}
+.bard-bar__seek {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex: 2 1 14rem;
+}
+.bard-bar__seek input {
+  flex: 1;
+}
+.bard-bar__volume {
+  width: 6rem;
+}
+.bard-tab {
+  padding: 1rem;
+  overflow: auto;
+}
+.bard-queue {
+  list-style: none;
+  padding: 0;
+}
+.bard-queue li {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: space-between;
+}
+.bard-queue li[aria-current='true'] {
+  font-weight: 600;
+}
+.bard-link {
+  background: none;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  padding: 0;
+  text-align: left;
+}
+.bard-note,
+.bard-error {
+  opacity: 0.75;
+  font-size: 0.85em;
+}
