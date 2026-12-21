@@ -48,7 +48,8 @@ describe('Bard UI', () => {
 
   it('offers the Spotify login', () => {
     render(<BardTab p={createPlayer(backend)} />);
-    expect(screen.getByRole('button', { name: 'Log in with Spotify' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Log in with Spotify' })).toBeEnabled();
+    expect(screen.getByText(/only its owner and a few invited users/)).toBeInTheDocument();
     expect(screen.queryByText('Deezer')).toBeNull();
   });
 });
