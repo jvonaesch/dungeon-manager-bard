@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 const { openMenu } = vi.hoisted(() => ({ openMenu: vi.fn() }));
-vi.mock('@dungeon-manager/host', () => ({ openExtensionView: vi.fn(), openMenu }));
+vi.mock('@dungeon-manager/host', () => ({ openExtensionView: vi.fn(), openMenu, Icon: () => null }));
 import bard from '../index';
 import { memoryStorage } from '../test/memoryStorage';
 import { createPlayer } from '../player/playerStore';
@@ -153,7 +153,10 @@ describe('Music tab', () => {
     const pinFromMenu = (label: string, expected: string) => {
       openMenu.mockClear();
       fireEvent.contextMenu(screen.getByRole('button', { name: label }).closest('li')!);
-      const items = (openMenu.mock.calls[0] as [unknown, { label?: string; onSelect?: () => void }[]])[1];
+      const items = (
+        openMenu.mock.calls[0] as [unknown, { label?: string; danger?: boolean; onSelect?: () => void }[]]
+      )[1];
+      expect(items.find((i) => i.label === 'Unpin')?.danger ?? expected !== 'Unpin').toBe(true); // Unpin is red
       const pin = items.find((i) => i.label === expected)!;
       expect(pin).toBeDefined();
       act(() => pin.onSelect!());
@@ -171,11 +174,53 @@ describe('Music tab', () => {
     localStorage.clear();
   });
 
-  it('titles the tab Bard (Spotify) once logged in, and logs out in the settings only', () => {
+  it('adds a playlist to the queue from its right-click menu', async () => {
+    localStorage.clear();
+    openMenu.mockClear();
+    signIn();
+    const p = createPlayer(backend, memoryStorage());
+    await act(() => p.playQueue([sp(9)]));
+    render(<BardTab p={p} n={createNav()} api={api} />);
+    await screen.findByRole('button', { name: 'Open Tavern' });
+    fireEvent.contextMenu(screen.getByRole('button', { name: 'Open Tavern' }).closest('li')!);
+    const items = (openMenu.mock.calls[0] as [unknown, { label?: string; onSelect?: () => void }[]])[1];
+    // Grouped by meaning (go, playback), with icons.
+    expect(items.map((i) => i.label ?? '|')).toEqual(['Open', '|', 'Play', 'Add to queue', '|', 'Pin to top']);
+    expect((items as unknown as (string | { icon?: string })[]).every((i) => typeof i === 'string' || !!i.icon)).toBe(
+      true,
+    );
+    await act(async () => items.find((i) => i.label === 'Add to queue')!.onSelect!());
+    expect(p.getState().queue.map((t) => t.id)).toEqual(['s9', 's3']);
+    expect(p.getState().index).toBe(0); // what plays keeps playing
+    localStorage.clear();
+  });
+
+  it('switches the library between big tiles, small tiles and a list, and remembers it', async () => {
+    localStorage.clear();
+    signIn();
+    render(<BardTab p={createPlayer(backend, memoryStorage())} n={createNav()} api={api} />);
+    await screen.findByRole('button', { name: 'Open Tavern' });
+    const grid = () => screen.getByRole('button', { name: 'Open Tavern' }).closest('ul')!;
+    // The three view options are icons instead of text: named for screen readers, no visible words.
+    for (const name of ['Big tiles', 'Small tiles', 'List'])
+      expect(screen.getByRole('radio', { name }).closest('label')).toHaveTextContent(/^$/);
+    expect(screen.getByRole('radio', { name: 'All' }).closest('label')).toHaveTextContent('All'); // the kinds keep text
+    expect(grid()).not.toHaveClass('bard-grid--list');
+    fireEvent.click(screen.getByRole('radio', { name: 'List' }));
+    expect(grid()).toHaveClass('bard-grid--list');
+    fireEvent.click(screen.getByRole('radio', { name: 'Small tiles' }));
+    expect(grid()).toHaveClass('bard-grid--small');
+    expect(localStorage.getItem('bard.view')).toBe('small');
+    fireEvent.click(screen.getByRole('radio', { name: 'Big tiles' }));
+    expect(grid().className).toBe('bard-grid');
+    localStorage.clear();
+  });
+
+  it('titles the tab Bard Spotify once logged in, and logs out in the settings only', () => {
     signIn();
     const n = createNav();
     render(<BardTab p={createPlayer(backend, memoryStorage())} n={n} api={api} />);
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Bard (Spotify)');
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Bard Spotify');
     expect(screen.queryByRole('button', { name: 'Log out' })).toBeNull();
     act(() => n.go({ page: 'settings' }));
     expect(screen.getByRole('button', { name: 'Log out' })).toBeInTheDocument();
@@ -207,18 +252,36 @@ describe('Music tab', () => {
     localStorage.clear();
   });
 
-  it('reorders the queue by dragging', async () => {
+  it('drags songs inside next up and between next up and the queue', async () => {
     localStorage.clear();
     const p = createPlayer(backend, memoryStorage());
     render(<QueueView p={p} />);
     await act(() => p.playQueue([sp(1), sp(2), sp(3), sp(4)]));
     const row = (title: string) => screen.getByRole('button', { name: `Play ${title}` }).closest('li')!;
     const dataTransfer = { setData() {}, effectAllowed: '', dropEffect: '' };
+    const ids = () => p.getState().queue.map((t) => t.id);
+
+    // Reorder inside next up: song 4 onto the place of song 2.
     fireEvent.dragStart(row('Song 4'), { dataTransfer });
     fireEvent.dragOver(row('Song 2'), { dataTransfer });
     fireEvent.drop(row('Song 2'), { dataTransfer });
-    expect(p.getState().queue.map((t) => t.id)).toEqual(['s1', 's4', 's2', 's3']);
+    expect(ids()).toEqual(['s1', 's4', 's2', 's3']);
     expect(p.getState().index).toBe(0);
+
+    // Next up -> into the (empty) queue by dropping on its list.
+    fireEvent.dragStart(row('Song 3'), { dataTransfer });
+    fireEvent.dragOver(screen.getByRole('list', { name: 'Your queue' }), { dataTransfer });
+    fireEvent.drop(screen.getByRole('list', { name: 'Your queue' }), { dataTransfer });
+    expect(ids()).toEqual(['s1', 's3', 's4', 's2']);
+    expect(p.getState().queue[1].queued).toBe(true);
+    expect(screen.getByRole('list', { name: 'Your queue' })).toContainElement(row('Song 3'));
+
+    // Queue -> into next up, before song 2: it takes its place among the songs coming from the list.
+    fireEvent.dragStart(row('Song 3'), { dataTransfer });
+    fireEvent.dragOver(row('Song 2'), { dataTransfer });
+    fireEvent.drop(row('Song 2'), { dataTransfer });
+    expect(ids()).toEqual(['s1', 's4', 's3', 's2']);
+    expect(p.getState().queue.some((t) => t.queued)).toBe(false);
   });
 
   it('offers Play and Remove in the right-click menu of a queued song', async () => {

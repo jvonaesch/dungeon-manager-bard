@@ -2,7 +2,7 @@ import { openExtensionView } from '@dungeon-manager/host';
 import { barVisible, player, usePlayer, type Player } from '../player/playerStore';
 import { BARD_VIEW } from '../view';
 import { formatTime } from './format';
-import { ListIcon, NextIcon, PauseIcon, PlayIcon, PrevIcon, RepeatIcon, StopIcon } from './icons';
+import { AppIcon } from './icons';
 import { nav, useNav, type Nav } from './nav';
 
 /**
@@ -33,7 +33,7 @@ export function PlaybackBar({ p = player, n = nav }: { p?: Player; n?: Nav }) {
             aria-pressed={s.repeat !== 'off'}
             onClick={() => p.cycleRepeat()}
           >
-            <RepeatIcon />
+            <AppIcon name="bard.repeat" />
             {s.repeat === 'one' && <sup>1</sup>}
           </button>
           <button
@@ -43,7 +43,7 @@ export function PlaybackBar({ p = player, n = nav }: { p?: Player; n?: Nav }) {
             aria-label="Previous"
             onClick={() => p.previous()}
           >
-            <PrevIcon />
+            <AppIcon name="skip-back" />
           </button>
           <button
             type="button"
@@ -52,13 +52,13 @@ export function PlaybackBar({ p = player, n = nav }: { p?: Player; n?: Nav }) {
             aria-label={s.playing ? 'Pause' : 'Play'}
             onClick={() => p.toggle()}
           >
-            {s.playing ? <PauseIcon /> : <PlayIcon />}
+            <AppIcon name={s.playing ? 'bard.pause' : 'bard.play'} />
           </button>
           <button type="button" className="icon-button" title="Next" aria-label="Next" onClick={() => p.next()}>
-            <NextIcon />
+            <AppIcon name="skip-forward" />
           </button>
           <button type="button" className="icon-button" title="Stop" aria-label="Stop" onClick={() => p.stop()}>
-            <StopIcon />
+            <AppIcon name="stop" />
           </button>
         </div>
         <div className="bard-bar__seek">
@@ -87,7 +87,7 @@ export function PlaybackBar({ p = player, n = nav }: { p?: Player; n?: Nav }) {
             void openExtensionView('bard', BARD_VIEW);
           }}
         >
-          <ListIcon />
+          <AppIcon name="list" />
         </button>
         <input
           type="range"

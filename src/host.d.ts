@@ -2,10 +2,15 @@
 declare module '@dungeon-manager/host' {
   export function openExtensionView(extensionId: string, viewId: string): boolean;
 
+  /** An icon of the app's set (`pin`, `trash`, …) or of an extension as `<extension id>.<name>` (`bard.play`). */
+  export type AnyIconName = string;
+
+  export function Icon(props: { name: AnyIconName; size?: number; label?: string }): import('react').ReactElement;
+
   /** An entry of the app's popup menu (the one of the right-click menus). */
   export type MenuEntry =
-    | { label: string; danger?: boolean; disabled?: boolean; onSelect: () => void }
-    | { label: string; disabled?: boolean; danger?: boolean; submenu: MenuEntry[] }
+    | { label: string; icon?: AnyIconName; danger?: boolean; disabled?: boolean; onSelect: () => void }
+    | { label: string; icon?: AnyIconName; disabled?: boolean; danger?: boolean; submenu: MenuEntry[] }
     | 'separator';
 
   /**

@@ -102,20 +102,54 @@ describe('player', () => {
     expect(p.getState().index).toBe(1);
   });
 
-  it('moves tracks in the queue and keeps what plays', async () => {
+  it('queues songs ahead of next up, and moves them between the two lists', async () => {
     const f = fake();
     const p = createPlayer(() => f.backend, memoryStorage());
-    await p.playQueue([t(1), t(2), t(3), t(4)], 1);
+    await p.playQueue([t(1), t(2), t(3), t(4)], 0);
     const ids = () => p.getState().queue.map((x) => x.id);
-    p.move(3, 2); // below the current one: the current stays
-    expect([ids(), p.getState().index]).toEqual([['1', '2', '4', '3'], 1]);
-    p.move(3, 0); // from after to before the current one
-    expect([ids(), p.getState().index]).toEqual([['3', '1', '2', '4'], 2]);
-    p.move(0, 3); // from before to after the current one
-    expect([ids(), p.getState().index]).toEqual([['1', '2', '4', '3'], 1]);
-    p.move(1, 3); // the current one itself
-    expect([ids(), p.getState().index]).toEqual([['1', '4', '3', '2'], 3]);
-    p.move(9, 0); // out of range: ignored
-    expect(ids()).toEqual(['1', '4', '3', '2']);
+    const queued = () =>
+      p
+        .getState()
+        .queue.filter((x) => x.queued)
+        .map((x) => x.id);
+
+    p.enqueue([t(7)]);
+    p.enqueue([t(8)]); // after the song queued before it, ahead of next up
+    expect([ids(), queued()]).toEqual([
+      ['1', '7', '8', '2', '3', '4'],
+      ['7', '8'],
+    ]);
+
+    p.moveTo(5, 'queue', 0); // next up -> into the queue, first
+    expect([ids(), queued()]).toEqual([
+      ['1', '4', '7', '8', '2', '3'],
+      ['4', '7', '8'],
+    ]);
+
+    p.moveTo(2, 'next', 1); // out of the queue: among the songs coming from the list, second in next up
+    expect([ids(), queued()]).toEqual([
+      ['1', '4', '8', '2', '7', '3'],
+      ['4', '8'],
+    ]);
+
+    p.moveTo(3, 'next', 5); // reorder inside next up: to the end
+    expect(ids()).toEqual(['1', '4', '8', '7', '3', '2']);
+
+    p.moveTo(0, 'next', 0); // the current song cannot be moved
+    p.moveTo(99, 'next', 0);
+    expect(ids()).toEqual(['1', '4', '8', '7', '3', '2']);
+    expect(p.getState().index).toBe(0);
+
+    await p.playQueue(p.getState().queue, 1); // a queued song stops being queued when it plays
+    expect(p.getState().queue[1].queued).toBe(false);
+  });
+
+  it('starts the first song when queueing with nothing loaded', async () => {
+    const f = fake();
+    const p = createPlayer(() => f.backend, memoryStorage());
+    p.enqueue([t(1), t(2)]);
+    await Promise.resolve();
+    expect(p.getState()).toMatchObject({ index: 0 });
+    expect(f.log).toContain('load u1');
   });
 });

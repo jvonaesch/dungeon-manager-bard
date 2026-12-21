@@ -1,3 +1,5 @@
+# Format, lint, type check, test and build on every push and pull request. The Release workflow calls it first
+# (workflow_call) with the version of the tag, so the package it publishes is the one that passed the checks.
 name: CI
 
 on:
@@ -5,6 +7,12 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      version:
+        description: 'Version of the package (e.g. 0.2.0); empty: the one of package.json'
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -23,7 +31,10 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+        env:
+          EXTENSION_VERSION: ${{ inputs.version }}
       - uses: actions/upload-artifact@v7
         with:
           name: bard-dmext
           path: dist/*.dmext
+          if-no-files-found: error

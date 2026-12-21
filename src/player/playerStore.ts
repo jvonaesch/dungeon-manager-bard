@@ -81,13 +81,17 @@ export function createPlayer(
   };
 
   async function start(index: number) {
-    const track = state.queue[index];
+    let track = state.queue[index];
     if (!track?.url) return;
+    // A queued song stops being "queued" once it plays.
+    const queue = track.queued
+      ? state.queue.map((t, i) => (i === index ? (track = { ...t, queued: false }) : t))
+      : state.queue;
     if (track.provider !== active) {
       backends.get(active)?.pause();
       active = track.provider;
     }
-    set({ index, position: 0, duration: track.duration ?? 0, error: undefined });
+    set({ queue, index, position: 0, duration: track.duration ?? 0, error: undefined });
     const b = audio();
     b.load(track.url);
     try {
@@ -109,11 +113,22 @@ export function createPlayer(
       set({ queue });
       return start(index);
     },
-    /** Appends tracks; starts the first one when nothing is loaded. */
+    /**
+     * Adds tracks to the queue: they play after the current song and the songs queued before them, ahead of "Next up".
+     * With nothing loaded they are added at the end and the first one starts.
+     */
     enqueue(tracks: Track[]) {
-      const empty = state.index < 0;
-      set({ queue: [...state.queue, ...tracks] });
-      if (empty && tracks.length) void start(0);
+      if (!tracks.length) return;
+      const added = tracks.map((t) => ({ ...t, queued: true }));
+      const { queue, index } = state;
+      if (index < 0) {
+        set({ queue: [...queue, ...added] });
+        void start(queue.length);
+        return;
+      }
+      const o = index + 1;
+      const queued = queue.slice(o).filter((t) => t.queued).length;
+      set({ queue: [...queue.slice(0, o + queued), ...added, ...queue.slice(o + queued)] });
     },
     toggle() {
       if (state.index < 0) return;
@@ -171,17 +186,23 @@ export function createPlayer(
       }
       set({ barEnabled });
     },
-    /** Moves the track at `from` to position `to`; what plays keeps playing. */
-    move(from: number, to: number) {
+    /**
+     * Moves a song after the current one (at queue position `from`) to place `pos` of the Queue (`queue`: the songs the
+     * user added) or of Next up (`next`: the rest of the list). It becomes a queued song or not accordingly, which
+     * covers reordering inside one list and dragging between the two. `pos` is where it ends up in that list.
+     */
+    moveTo(from: number, list: 'queue' | 'next', pos: number) {
       const { queue, index } = state;
-      if (from === to || from < 0 || to < 0 || from >= queue.length || to >= queue.length) return;
-      const q = [...queue];
-      q.splice(to, 0, ...q.splice(from, 1));
-      let next = index;
-      if (from === index) next = to;
-      else if (from < index && to >= index) next--;
-      else if (from > index && to <= index) next++;
-      set({ queue: q, index: next });
+      const o = index + 1;
+      if (from < o || from >= queue.length) return;
+      const after = queue.slice(o);
+      const item = after[from - o];
+      const rest = after.filter((_, i) => i !== from - o);
+      const queued = rest.filter((t) => t.queued);
+      const next = rest.filter((t) => !t.queued);
+      const target = list === 'queue' ? queued : next;
+      target.splice(Math.max(0, Math.min(pos, target.length)), 0, { ...item, queued: list === 'queue' });
+      set({ queue: [...queue.slice(0, o), ...queued, ...next] });
     },
     /** Empties the queue (and stops). */
     clear() {

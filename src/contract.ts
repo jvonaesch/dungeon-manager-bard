@@ -32,6 +32,8 @@ export interface BardExtension {
   toolbarItems?: ToolbarItem[];
   views?: ExtensionView[];
   shell?: ShellSlot[];
+  /** Bard's own icons, used as `bard.<name>` (see `extensionIcons.tsx`). */
+  icons?: Record<string, ReactNode>;
   /** Command palette commands; ids start with `<extension id>.`. */
   commands?: { id: string; title: string; shortcut?: string; when?: () => boolean; run: () => void | Promise<void> }[];
 }

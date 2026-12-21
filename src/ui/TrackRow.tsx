@@ -1,7 +1,7 @@
 import type { HTMLAttributes, ReactNode } from 'react';
 import type { Track } from '../player/types';
 import { formatTime } from './format';
-import { PlayIcon } from './icons';
+import { AppIcon } from './icons';
 
 /** One track as a row: number or play icon, cover, title and artist, optionally the album, and the time on the right. */
 export function TrackRow({
@@ -35,7 +35,7 @@ export function TrackRow({
         <span className="bard-row__num">
           <span className="bard-row__digit">{number ?? ''}</span>
           <span className="bard-row__play">
-            <PlayIcon />
+            <AppIcon name="bard.play" />
           </span>
         </span>
         <span className="bard-row__title">

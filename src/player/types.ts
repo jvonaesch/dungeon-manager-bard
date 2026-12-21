@@ -10,6 +10,11 @@ export interface Track {
   album?: string;
   /** Small cover image URL, when the provider has one. */
   image?: string;
+  /**
+   * Added to the queue by the user (it plays before the rest of the list it came from, "Next up"). Cleared when the
+   * song starts.
+   */
+  queued?: boolean;
   /** What the audio backend plays: a blob URL for local files, a `spotify:track:…` URI for Spotify. */
   url?: string;
 }

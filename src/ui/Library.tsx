@@ -5,10 +5,10 @@ import { pinKey, pinnedFirst, pins as appPins, usePins, type Pins } from '../pro
 import { missingScopes, spotifyAuth, startLogin } from '../providers/spotify';
 import { LIKED_SONGS, type LibraryApi, type LibraryItem } from '../providers/spotifyLibrary';
 import { showContextMenu } from './contextMenu';
-import { HeartIcon, MusicIcon, PinIcon, PlayIcon } from './icons';
+import { AppIcon, HeartIcon, MusicIcon, PinIcon } from './icons';
 import type { Nav } from './nav';
 import type { LibraryCache } from './libraryHooks';
-import { ALL_KINDS, useLists, usePlayItem, type LibraryFilter } from './libraryHooks';
+import { ALL_KINDS, useLists, usePlayItem, useQueueItem, type LibraryFilter, type ViewMode } from './libraryHooks';
 import { Segmented } from './Segmented';
 import { SpotifyLogin } from './SpotifyLogin';
 import { useSpotifyAuth } from './useAuth';
@@ -77,7 +77,7 @@ export function Panel({
             aria-label={`Play ${item.title}`}
             onClick={onPlay}
           >
-            <PlayIcon />
+            <AppIcon name="bard.play" />
           </button>
         </span>
       )}
@@ -199,6 +199,7 @@ export function FolderView({
   const { lists, error } = useLists(['playlist'], api, cache, spotifyAuth() === 'signed-in');
   const items = lists.playlist;
   const playItem = usePlayItem(p, api, setPlayError);
+  const queueItem = useQueueItem(p, api, setPlayError);
   const folder = data.folders.find((x) => x.id === id);
   if (!folder) {
     return (
@@ -247,6 +248,14 @@ export function FolderView({
             item={item}
             onOpen={() => n.go({ page: 'collection', item })}
             onPlay={() => void playItem(item)}
+            onContextMenu={(e) =>
+              showContextMenu(e, item.title, () => [
+                { label: 'Open', icon: 'arrow-right', onSelect: () => n.go({ page: 'collection', item }) },
+                'separator',
+                { label: 'Play', icon: 'bard.play', onSelect: () => void playItem(item) },
+                { label: 'Add to queue', icon: 'bard.queue-add', onSelect: () => void queueItem(item) },
+              ])
+            }
             menu={<MoveToFolder item={item} data={data} f={f} />}
           />
         ))}
@@ -265,6 +274,8 @@ export function Library({
   setKind,
   query,
   setQuery,
+  view,
+  setView,
   f = appFolders,
   pinStore = appPins,
 }: {
@@ -276,6 +287,8 @@ export function Library({
   setKind: (k: LibraryFilter) => void;
   query: string;
   setQuery: (q: string) => void;
+  view: ViewMode;
+  setView: (v: ViewMode) => void;
   f?: Folders;
   pinStore?: Pins;
 }) {
@@ -288,6 +301,7 @@ export function Library({
   const kinds = kind === 'all' ? ALL_KINDS : [kind];
   const { lists, error: listError, loading } = useLists(kinds, api, cache, ready);
   const playItem = usePlayItem(p, api, setPlayError);
+  const queueItem = useQueueItem(p, api, setPlayError);
 
   if (!signedIn) {
     return (
@@ -337,10 +351,18 @@ export function Library({
       pinned={isPinned(item)}
       onContextMenu={(e) =>
         showContextMenu(e, item.title, () => [
-          { label: 'Open', onSelect: () => open(item) },
-          ...(item.kind === 'artist' ? [] : [{ label: 'Play', onSelect: () => void playItem(item) }]),
+          { label: 'Open', icon: 'arrow-right', onSelect: () => open(item) },
+          ...(item.kind === 'artist'
+            ? []
+            : [
+                'separator' as const,
+                { label: 'Play', icon: 'bard.play', onSelect: () => void playItem(item) },
+                { label: 'Add to queue', icon: 'bard.queue-add', onSelect: () => void queueItem(item) },
+              ]),
           'separator' as const,
-          { label: isPinned(item) ? 'Unpin' : 'Pin to top', onSelect: () => pinStore.toggle(pinKey(item)) },
+          isPinned(item)
+            ? { label: 'Unpin', icon: 'bard.unpin', danger: true, onSelect: () => pinStore.toggle(pinKey(item)) }
+            : { label: 'Pin to top', icon: 'bard.pin', onSelect: () => pinStore.toggle(pinKey(item)) },
         ])
       }
       menu={item.kind === 'playlist' ? <MoveToFolder item={item} data={data} f={f} /> : undefined}
@@ -364,6 +386,18 @@ export function Library({
           choices={FILTERS.map((k) => ({ value: k.kind, label: k.label }))}
           onChange={setKind}
         />
+        <div className="bard-chips__end">
+          <Segmented
+            label="View"
+            value={view}
+            choices={[
+              { value: 'tiles', label: 'Big tiles', icon: <AppIcon name="bard.tiles-big" /> },
+              { value: 'small', label: 'Small tiles', icon: <AppIcon name="bard.tiles-small" /> },
+              { value: 'list', label: 'List', icon: <AppIcon name="bard.rows" /> },
+            ]}
+            onChange={setView}
+          />
+        </div>
         {SHOW_NEW_FOLDER && showPlaylists && <NewFolder f={f} />}
       </div>
       {error && <p className="bard-error">{error}</p>}
@@ -373,7 +407,7 @@ export function Library({
           {q ? `Nothing in your library matches “${query.trim()}”.` : 'Nothing saved here yet.'}
         </p>
       )}
-      <ul className="bard-grid">
+      <ul className={`bard-grid${view === 'tiles' ? '' : ` bard-grid--${view}`}`}>
         {shown.filter(isPinned).map(panel)}
         {hasPinned && hasOthers && <li className="bard-grid__separator" role="separator" />}
         {showPlaylists &&

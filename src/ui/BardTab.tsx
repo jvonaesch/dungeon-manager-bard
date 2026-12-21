@@ -4,9 +4,9 @@ import { libraryApi, type LibraryApi } from '../providers/spotifyLibrary';
 import { spotifyAuth } from '../providers/spotify';
 import { useSpotifyAuth } from './useAuth';
 import { Collection } from './Collection';
-import { BackIcon } from './icons';
+import { AppIcon } from './icons';
 import { FolderView, Library } from './Library';
-import type { LibraryCache, LibraryFilter } from './libraryHooks';
+import { loadViewMode, saveViewMode, type LibraryCache, type LibraryFilter, type ViewMode } from './libraryHooks';
 import { nav, useNav, type Nav } from './nav';
 import { Segmented } from './Segmented';
 import { QueueView } from './QueueView';
@@ -24,6 +24,11 @@ export function BardTab({ p = player, n = nav, api = libraryApi }: { p?: Player;
   useSpotifyAuth();
   const [kind, setKind] = useState<LibraryFilter>('all');
   const [query, setQuery] = useState('');
+  const [view, setViewState] = useState<ViewMode>(() => loadViewMode());
+  const setView = (v: ViewMode) => {
+    saveViewMode(v);
+    setViewState(v);
+  };
   const [cache] = useState<LibraryCache>(() => new Map());
   const top = route.page === 'collection' || route.page === 'folder' ? 'library' : route.page;
 
@@ -32,10 +37,10 @@ export function BardTab({ p = player, n = nav, api = libraryApi }: { p?: Player;
       <header className="bard-head">
         {canBack ? (
           <button type="button" className="icon-button" aria-label="Back" title="Back" onClick={() => n.back()}>
-            <BackIcon />
+            <AppIcon name="arrow-left" />
           </button>
         ) : (
-          <h1 className="bard-title">{spotifyAuth() === 'signed-in' ? 'Bard (Spotify)' : 'Bard'}</h1>
+          <h1 className="bard-title">{spotifyAuth() === 'signed-in' ? 'Bard Spotify' : 'Bard'}</h1>
         )}
         <div className="bard-nav">
           <Segmented
@@ -47,7 +52,18 @@ export function BardTab({ p = player, n = nav, api = libraryApi }: { p?: Player;
         </div>
       </header>
       {route.page === 'library' && (
-        <Library p={p} n={n} api={api} cache={cache} kind={kind} setKind={setKind} query={query} setQuery={setQuery} />
+        <Library
+          p={p}
+          n={n}
+          api={api}
+          cache={cache}
+          kind={kind}
+          setKind={setKind}
+          query={query}
+          setQuery={setQuery}
+          view={view}
+          setView={setView}
+        />
       )}
       {route.page === 'folder' && <FolderView id={route.id} p={p} n={n} api={api} cache={cache} />}
       {route.page === 'collection' && <Collection item={route.item} p={p} n={n} api={api} />}

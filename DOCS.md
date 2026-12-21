@@ -57,7 +57,7 @@ From the host API Bard uses `openExtensionView` and `openMenu` (`src/host.d.ts`)
 - **Pins** (`providers/pins.ts`, `localStorage` `bard.pins`) are local, not related to the Spotify account. Pinned panels come first, in the order pinned, with a separator after them.
 - **Folders** (`providers/folders.ts`, `bard.folders`) group playlists inside Bard only: Spotify's Web API does not expose the folders of its own apps. _New folder_ is hidden for now (`SHOW_NEW_FOLDER` in `ui/Library.tsx`); an opened folder is its own little library with the tab's back button to leave it.
 - The search field filters the loaded panels by name; the selector next to it (All, Playlists, Albums, Artists) is the app's own segmented control (`ui/Segmented.tsx`).
-- The queue can be reordered by dragging (`player.move`).
+- The queue page has **Your queue** (songs added with _Add to queue_; they play right after the current song, `queued: true` on the track) and **Next up** (the rest of the playlist or album). Songs are dragged inside a list or from one to the other (`player.moveTo`): into Next up a song takes its place among the songs coming from the list, into Your queue it plays before them. A queued song stops being queued when it starts.
 
 ## Command palette
 
@@ -66,6 +66,10 @@ From the host API Bard uses `openExtensionView` and `openMenu` (`src/host.d.ts`)
 ## Run locally
 
 `npm run dev:host` runs Dungeon Manager from a GitHub branch (default `main`) with this checkout's Bard in it, uncommitted changes included: `scripts/run-local.mjs` clones the branch into `.dm-host/` (fetched again on every run; `npm ci` only when its lock file changed), builds Bard (`vite build --watch` keeps it current) and starts the app's Vite dev server with a small plugin on top of the app's own config. The plugin serves the current package at `/__bard.dmext`, installs it into the app on every page load (through the app's own `installPackage`) and reloads the page when the build changes. Options: `--branch`, `--repo` (default `git@github.com:jvonaesch/DungeonManager.git`; or `DM_REPO`/`DM_BRANCH`), `--port` (5173), `--open`, `--reinstall`, and `--dm-dir <path>` for a checkout you already have (used as it is: nothing is fetched or reinstalled in it, except `npm install` when it has no `node_modules`). The app is served at `http://127.0.0.1:<port>/`, the address Spotify's login returns to, so register it as a redirect URI. A branch without the host's `openMenu` export (see below) shows no right-click menus.
+
+## Releasing
+
+`.github/workflows/release.yml` follows the pattern of Dungeon Manager's Release workflow. Run it by hand (Actions > Release > Run workflow) with a new tag such as `v0.2.0`, or push a version tag (`git tag v0.2.0 && git push origin v0.2.0`). It first runs the CI workflow (format, lint, type check, tests, build; `ci.yml` is also callable) with the tag's version, so the package that is published is the one that passed, then creates the tag on the built commit and publishes the release with `bard-<version>.dmext`. A tag with a `-` (`v0.2.0-beta.1`), or the _prerelease_ input, makes it a pre-release. The release text comes from `.github/release-notes/<tag>.md` when it exists, else from `release-notes.md` (below its `## Notes` line; clear it after each release and set its base tag), else GitHub generates it; a line on how to import the package is added. Dungeon Manager's Settings > Extensions can download first-party extensions from these releases once Bard is in its `FIRST_PARTY` list (`src/extensions/external/firstParty.ts` there).
 
 ## Develop
 

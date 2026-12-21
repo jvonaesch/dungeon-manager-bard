@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { Player } from '../player/playerStore';
-import type { ItemKind, LibraryApi, LibraryItem } from '../providers/spotifyLibrary';
+import type { Track } from '../player/types';
+import type { ItemKind, LibraryApi, LibraryItem, Page } from '../providers/spotifyLibrary';
 
 export type ListKind = Exclude<ItemKind, 'liked'>;
 /** Loaded lists by kind, kept by the tab so that coming back from a playlist does not load again. */
@@ -49,4 +50,42 @@ export function usePlayItem(p: Player, api: LibraryApi, onError: (message: strin
       onError((e as Error).message);
     }
   };
+}
+
+/** Adds all songs of a playlist/album panel to the end of the queue (up to 500; it starts when nothing is loaded). */
+export function useQueueItem(p: Player, api: LibraryApi, onError: (message: string) => void) {
+  return async (item: LibraryItem) => {
+    try {
+      const tracks: Track[] = [];
+      for (let offset: number | null = 0, pages = 0; offset !== null && pages < 10; pages++) {
+        const page: Page<Track> = await api.tracks(item, offset);
+        tracks.push(...page.items);
+        offset = page.next;
+      }
+      if (tracks.length) p.enqueue(tracks);
+    } catch (e) {
+      onError((e as Error).message);
+    }
+  };
+}
+
+/** How the library shows its items: big tiles, small tiles, or one row each. Remembered on this device. */
+export type ViewMode = 'tiles' | 'small' | 'list';
+const VIEW_KEY = 'bard.view';
+
+export function loadViewMode(store: Pick<Storage, 'getItem'> = localStorage): ViewMode {
+  try {
+    const v = store.getItem(VIEW_KEY);
+    return v === 'small' || v === 'list' ? v : 'tiles';
+  } catch {
+    return 'tiles';
+  }
+}
+
+export function saveViewMode(mode: ViewMode, store: Pick<Storage, 'setItem'> = localStorage): void {
+  try {
+    store.setItem(VIEW_KEY, mode);
+  } catch {
+    // Not remembered then.
+  }
 }

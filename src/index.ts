@@ -4,6 +4,7 @@ import { BardTab } from './ui/BardTab';
 import { PlaybackBar } from './ui/PlaybackBar';
 import { MusicIcon } from './ui/icons';
 import { BARD_COMMANDS } from './commands';
+import { BARD_ICONS } from './extensionIcons';
 import { BARD_VIEW } from './view';
 import { openExtensionView } from '@dungeon-manager/host';
 import { nav } from './ui/nav';
@@ -36,6 +37,7 @@ const bard: BardExtension = {
   ],
   views: [{ id: BARD_VIEW, title: 'Music', icon: createElement(MusicIcon), component: BardTab }],
   commands: BARD_COMMANDS,
+  icons: BARD_ICONS,
   shell: [{ id: 'bard.bar', placement: 'bottom', component: PlaybackBar }],
 };
 

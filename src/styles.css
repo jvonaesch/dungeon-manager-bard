@@ -71,6 +71,21 @@
   gap: 16px;
 }
 
+/* An icon-only selector looks like the text selector next to it (the app's frame, padding, radius and raised choice);
+   only its buttons are square, as high as the text ones. */
+.segmented--icons .segmented__option span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  height: calc(1lh + 8px);
+  aspect-ratio: 1;
+  padding: 0;
+}
+.segmented--icons .segmented__option svg {
+  display: block;
+}
+
 /* ---- Search and filter buttons ---- */
 .bard-search {
   display: block;
@@ -84,6 +99,9 @@
   align-items: center;
   gap: 10px;
   margin-bottom: 24px;
+}
+.bard-chips__end {
+  margin-left: auto;
 }
 .bard-dashed {
   border-style: dashed;
@@ -164,6 +182,93 @@
 .bard-panel:focus-within .bard-panel__play {
   opacity: 1;
   transform: none;
+}
+
+/* ---- Small tiles and list view of the library ---- */
+.bard-grid--small {
+  grid-template-columns: repeat(auto-fill, minmax(116px, 1fr));
+  gap: 16px 12px;
+}
+.bard-grid--small .bard-panel__open {
+  padding: 8px;
+}
+.bard-grid--small .bard-panel__open .bard-cover {
+  margin-bottom: 4px;
+}
+.bard-grid--small .bard-panel__open > span:last-child {
+  display: none;
+}
+.bard-grid--small .bard-panel__slot {
+  inset: 8px 8px auto;
+}
+.bard-grid--small .bard-panel__play {
+  width: 30px;
+  height: 30px;
+  right: 4px;
+  bottom: 4px;
+}
+.bard-grid--small .bard-panel__pin {
+  top: 12px;
+  left: 12px;
+  width: 22px;
+  height: 22px;
+}
+.bard-grid--small .bard-panel__menu {
+  display: none;
+}
+
+.bard-grid--list {
+  grid-template-columns: 1fr;
+  gap: 2px;
+}
+.bard-grid--list .bard-panel__open {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  column-gap: 14px;
+  row-gap: 0;
+  align-items: center;
+  padding: 6px 12px;
+  background: transparent;
+}
+.bard-grid--list .bard-panel__open:hover,
+.bard-grid--list .bard-panel:focus-within .bard-panel__open {
+  background: var(--color-hover);
+}
+.bard-grid--list .bard-panel__open .bard-cover {
+  grid-row: 1 / span 2;
+  margin: 0;
+}
+.bard-grid--list .bard-panel__open > span:last-child {
+  display: block;
+  -webkit-line-clamp: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bard-grid--list .bard-panel__slot {
+  inset: 6px auto auto 12px;
+  width: 48px;
+}
+.bard-grid--list .bard-panel__play {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: none;
+}
+.bard-grid--list .bard-panel__pin {
+  top: 50%;
+  left: auto;
+  right: 16px;
+  transform: translateY(-50%);
+}
+.bard-grid--list .bard-panel__menu {
+  top: 50%;
+  right: 56px;
+  transform: translateY(-50%);
+}
+.bard-grid--list .bard-grid__separator {
+  margin: 6px 0;
 }
 
 /* ---- Folders ---- */
@@ -404,8 +509,20 @@
 .bard-row--drop-above {
   box-shadow: 0 -2px 0 var(--color-mana-1);
 }
-.bard-row--drop-below {
+.bard-rows--drop-end {
   box-shadow: 0 2px 0 var(--color-mana-1);
+}
+.bard-rows--empty {
+  min-height: 48px;
+  border: var(--stroke) dashed var(--color-border-strong);
+  border-radius: var(--radius);
+}
+.bard-rows--empty.bard-rows--drop-end {
+  border-color: var(--color-mana-1);
+  box-shadow: none;
+}
+.bard-rows__hint {
+  padding: 14px 16px;
 }
 
 /* ---- Hero (logged out), cards, settings ---- */

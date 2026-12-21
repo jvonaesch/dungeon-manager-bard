@@ -1,0 +1,82 @@
+# Publishes a GitHub release with the extension package (bard-<version>.dmext), following the pattern of Dungeon
+# Manager's own Release workflow. Run it by hand (Actions → Release → Run workflow) with a new tag such as v0.2.0: it
+# checks and builds the package (ci.yml), creates the tag on the built commit and publishes the release. Pushing a
+# version tag (git tag v0.2.0 && git push origin v0.2.0) does the same; tags with a "-" (v0.2.0-beta.1) become
+# pre-releases. The package takes the tag's version (v0.2.0 → 0.2.0), not package.json's.
+# Release notes come from .github/release-notes/<tag>.md when that file exists, else from release-notes.md (the text
+# below its "## Notes" line), otherwise GitHub generates them. How to import the package is added below the notes.
+# Settings > Extensions of Dungeon Manager lists first-party extensions and downloads them from these releases.
+# Secrets: this workflow only runs on tag pushes and by hand (both need write access), never for pull requests.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'New tag for the release, e.g. v0.2.0'
+        type: string
+        required: true
+      title:
+        description: 'Release title (default: Bard <tag>)'
+        type: string
+        default: ''
+      prerelease:
+        description: 'Mark the release as a pre-release'
+        type: boolean
+        default: true
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    uses: ./.github/workflows/ci.yml
+    with:
+      version: ${{ inputs.tag || github.ref_name }}
+
+  publish:
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            .github/release-notes
+            release-notes.md
+      - uses: actions/download-artifact@v8
+        with:
+          name: bard-dmext
+          path: release
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+          TITLE: ${{ inputs.title }}
+          # Pre-release when chosen by hand, or for tags like v0.2.0-beta.1.
+          PRERELEASE: ${{ (github.event_name == 'workflow_dispatch' && inputs.prerelease) || contains(github.ref_name, '-') }}
+        run: |
+          version="${TAG#v}"
+          file="release/bard-${version}.dmext"
+          if [ ! -f "$file" ]; then echo "::error::$file was not built (found: $(ls release))"; exit 1; fi
+          : > "$RUNNER_TEMP/notes.md"
+          if [ -f ".github/release-notes/$TAG.md" ]; then
+            cp ".github/release-notes/$TAG.md" "$RUNNER_TEMP/notes.md"
+          elif [ -f release-notes.md ] && sed '1,/^## Notes/d' release-notes.md | grep -q '[^[:space:]]'; then
+            # release-notes.md: the text below its "## Notes" line.
+            sed '1,/^## Notes/d' release-notes.md > "$RUNNER_TEMP/notes.md"
+          fi
+          {
+            echo
+            echo "Import \`bard-${version}.dmext\` in Dungeon Manager: Settings > App > Extensions > Import extension. Experimental; needs Dungeon Manager with extension API 1, the extension icons and the popup menu (see DOCS.md)."
+          } >> "$RUNNER_TEMP/notes.md"
+          args=(--repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "${TITLE:-Bard $TAG}" --notes-file "$RUNNER_TEMP/notes.md")
+          if [ "$PRERELEASE" = true ]; then args+=(--prerelease); fi
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$file" --clobber
+          else
+            gh release create "$TAG" "$file" "${args[@]}"
+          fi
