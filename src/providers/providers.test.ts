@@ -54,7 +54,7 @@ describe('spotify login', () => {
 });
 
 describe('registry', () => {
-  it('lists local, Spotify, Deezer and YouTube', () => {
-    expect(PROVIDERS.map((p) => p.id)).toEqual(['local', 'spotify', 'deezer', 'youtube']);
+  it('lists local files and Spotify', () => {
+    expect(PROVIDERS.map((p) => p.id)).toEqual(['local', 'spotify']);
   });
 });
