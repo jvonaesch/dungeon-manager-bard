@@ -115,8 +115,14 @@ export const savedClientId = (store: Storage = localStorage): string => read(sto
 export const activeClientId = (store: Storage = localStorage): string =>
   savedClientId(store).trim() || DEFAULT_CLIENT_ID;
 
-/** Remembers (or with '' forgets) the user's own client ID. */
-export const setClientId = (id: string, store: Storage = localStorage) => write(store, { clientId: id.trim() });
+/** Remembers (or with '' forgets) the user's own client ID; throws when it is not a client ID. */
+export function setClientId(id: string, store: Storage = localStorage) {
+  if (id.trim() && !isClientId(id))
+    throw new Error(
+      'That is not a Spotify client ID (32 letters and digits, from your app at developer.spotify.com/dashboard).',
+    );
+  write(store, { clientId: id.trim() });
+}
 
 /** Builds the URL to send the user to, and remembers the verifier for `completeLogin`. */
 export async function beginLogin(redirect: string, store: Storage = localStorage): Promise<string> {

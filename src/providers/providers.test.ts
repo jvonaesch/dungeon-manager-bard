@@ -71,10 +71,19 @@ describe('client ID', () => {
   it('uses the built-in one unless the user sets their own', async () => {
     const store = memoryStorage();
     expect(activeClientId(store)).toBe(DEFAULT_CLIENT_ID);
-    setClientId('  mine ', store);
-    expect(activeClientId(store)).toBe('mine');
-    expect(new URL(await beginLogin('http://127.0.0.1/cb', store)).searchParams.get('client_id')).toBe('mine');
+    const mine = 'a'.repeat(32);
+    setClientId(`  ${mine} `, store);
+    expect(activeClientId(store)).toBe(mine);
+    expect(new URL(await beginLogin('http://127.0.0.1/cb', store)).searchParams.get('client_id')).toBe(mine);
     setClientId('', store);
+    expect(activeClientId(store)).toBe(DEFAULT_CLIENT_ID);
+  });
+
+  it('rejects and ignores values that are no client ID', () => {
+    const store = memoryStorage();
+    expect(() => setClientId('jvonaesch', store)).toThrow(/not a Spotify client ID/);
+    // A value an older version saved:
+    store.setItem('bard.spotify', JSON.stringify({ clientId: 'jvonaesch' }));
     expect(activeClientId(store)).toBe(DEFAULT_CLIENT_ID);
   });
 });
