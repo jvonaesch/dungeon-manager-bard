@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { titleOfFile, tracksFromFiles } from './local';
 import {
   accessToken,
+  acceptAnswer,
   activeClientId,
   beginLogin,
   challengeOf,
@@ -80,7 +81,10 @@ describe('client ID', () => {
 
 describe('redirect URI', () => {
   const loc = (origin: string, hostname: string) => ({ origin, hostname, pathname: '/app/' });
-  it('never uses localhost', () => {
+  it('keeps the address of an https localhost (the Android app) as it is', () => {
+    expect(redirectUri(loc('https://localhost', 'localhost'))).toBe('https://localhost/app/');
+  });
+  it('never uses localhost over http', () => {
     expect(redirectUri(loc('http://localhost:5173', 'localhost'))).toBe('http://127.0.0.1:5173/app/');
     expect(redirectUri(loc('https://dm.example', 'dm.example'))).toBe('https://dm.example/app/');
   });
@@ -167,6 +171,35 @@ describe('scopes and API requests', () => {
     const quota = (async () =>
       new Response('{"reason":"QUOTA_EXCEEDED"}', { status: 429, headers: { 'Retry-After': '1' } })) as typeof fetch;
     await expect(spotifyRequest('/x', {}, store, quota)).rejects.toThrow(/quota/);
+  });
+});
+
+describe('login answer', () => {
+  const ok = (async () =>
+    new Response(JSON.stringify({ access_token: 'a', refresh_token: 'r', expires_in: 3600 }))) as typeof fetch;
+
+  it('sends a state and accepts only the answer that carries it', async () => {
+    const store = memoryStorage();
+    const state = new URL(await beginLogin('http://127.0.0.1/cb', store)).searchParams.get('state')!;
+    expect(state.length).toBeGreaterThan(10);
+    await expect(
+      acceptAnswer(new URLSearchParams({ code: 'c', state: 'other' }), 'http://127.0.0.1/cb', store, ok),
+    ).rejects.toThrow(/did not match/);
+    await acceptAnswer(new URLSearchParams({ code: 'c', state }), 'http://127.0.0.1/cb', store, ok);
+    expect(spotifyAuth(store)).toBe('signed-in');
+    // The state is used up: replaying the answer fails.
+    await expect(
+      acceptAnswer(new URLSearchParams({ code: 'c', state }), 'http://127.0.0.1/cb', store, ok),
+    ).rejects.toThrow(/did not match/);
+  });
+
+  it('explains a cancelled login and a missing code', async () => {
+    const store = memoryStorage();
+    await beginLogin('http://127.0.0.1/cb', store);
+    await expect(acceptAnswer(new URLSearchParams({ error: 'access_denied' }), 'x', store)).rejects.toThrow(
+      /cancelled/,
+    );
+    await expect(acceptAnswer(new URLSearchParams(), 'x', store)).rejects.toThrow(/no login code/);
   });
 });
 

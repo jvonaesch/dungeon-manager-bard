@@ -6,7 +6,7 @@ import {
   lastLoginError,
   missingScopes,
   redirectProblem,
-  redirectUri,
+  plannedRedirectUri,
   savedClientId,
   setClientId,
   spotifyAuth,
@@ -37,7 +37,7 @@ export function SpotifyLogin({ onChange }: { onChange?: () => void }) {
   useSpotifyAuth();
   const [own, setOwn] = useState(() => (isClientId(savedClientId()) ? savedClientId() : ''));
   const [error, setError] = useState(lastLoginError);
-  const uri = redirectUri();
+  const uri = plannedRedirectUri();
   const problem = redirectProblem(uri);
 
   if (spotifyAuth() === 'signed-in') {

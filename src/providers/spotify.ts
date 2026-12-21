@@ -1,3 +1,4 @@
+import { beginOAuth, oauthRedirectUri } from '@dungeon-manager/host';
 import type { MusicProvider, ProviderAuth } from '../player/types';
 
 /**
@@ -49,6 +50,8 @@ interface Stored {
   /** The client ID the login in progress or the tokens belong to (needed to refresh). */
   usedClientId?: string;
   verifier?: string;
+  /** Sent with the login and checked when it comes back. */
+  state?: string;
   accessToken?: string;
   refreshToken?: string;
   expiresAt?: number;
@@ -123,8 +126,19 @@ async function failure(res: Response): Promise<Error> {
  * 127.0.0.1.
  */
 export function redirectUri(loc: Pick<Location, 'origin' | 'pathname' | 'hostname'> = location): string {
-  const origin = loc.hostname === 'localhost' ? loc.origin.replace('//localhost', '//127.0.0.1') : loc.origin;
+  const origin =
+    loc.hostname === 'localhost' && loc.origin.startsWith('http:')
+      ? loc.origin.replace('//localhost', '//127.0.0.1')
+      : loc.origin;
   return `${origin}${loc.pathname}`;
+}
+
+/**
+ * The address the login will use here, to show and to register: the fixed one of the desktop and Android apps (a loopback
+ * listener, a page that opens the app), else the page's own.
+ */
+export function plannedRedirectUri(): string {
+  return (typeof oauthRedirectUri === 'function' ? oauthRedirectUri() : null) ?? redirectUri();
 }
 
 /** Why this address cannot be a redirect URI (plain http on a non-loopback host), or '' when it can. */
@@ -163,13 +177,15 @@ export function setClientId(id: string, store: Storage = localStorage) {
 export async function beginLogin(redirect: string, store: Storage = localStorage): Promise<string> {
   const clientId = activeClientId(store);
   const verifier = randomVerifier();
-  write(store, { usedClientId: clientId, verifier });
+  const state = randomVerifier(16);
+  write(store, { usedClientId: clientId, verifier, state });
   const params = new URLSearchParams({
     client_id: clientId,
     response_type: 'code',
     redirect_uri: redirect,
     code_challenge_method: 'S256',
     code_challenge: await challengeOf(verifier),
+    state,
   });
   if (SCOPES.length) params.set('scope', SCOPES.join(' '));
   return `${AUTHORIZE}?${params}`;
@@ -254,17 +270,57 @@ export async function accessToken(
   }
 }
 
-/** Sends the browser to Spotify's login page (the app reloads on return, see `finishLoginFromUrl`). */
-export async function startLogin(store: Storage = localStorage): Promise<void> {
-  const uri = redirectUri();
-  const problem = redirectProblem(uri);
-  if (problem) throw new Error(problem);
-  location.assign(await beginLogin(uri, store));
+/**
+ * Finishes a login from what Spotify sent back (`code`, `state` or `error`): checks that it answers the login in
+ * progress, then trades the code for tokens. Throws with a readable message.
+ */
+export async function acceptAnswer(
+  params: URLSearchParams,
+  redirect: string,
+  store: Storage = localStorage,
+  fetchFn: typeof fetch = fetch,
+): Promise<void> {
+  const error = params.get('error');
+  if (error)
+    throw new Error(
+      error === 'access_denied' ? 'The Spotify login was cancelled.' : `Spotify login failed (${error}).`,
+    );
+  const code = params.get('code');
+  if (!code) throw new Error('Spotify sent no login code.');
+  const { state } = read(store);
+  if (!state || params.get('state') !== state)
+    throw new Error('The Spotify login did not match this request. Try again.');
+  write(store, { state: undefined });
+  await completeLogin(code, redirect, store, fetchFn);
 }
 
-/** What the app was told when the user came back from Spotify, kept for the tab to show. */
+/** What went wrong with the last login, kept for the tab to show. */
 let loginError = '';
 export const lastLoginError = () => loginError;
+
+/**
+ * Logs in. In the desktop and Android apps the login page opens in the system browser and the answer comes back to the
+ * app (host `beginOAuth`); elsewhere the page itself goes to Spotify and `finishLoginFromUrl` finishes the login when it
+ * is opened again. Throws with a readable message (also kept in `lastLoginError`).
+ */
+export async function startLogin(store: Storage = localStorage): Promise<void> {
+  loginError = '';
+  try {
+    const session = typeof beginOAuth === 'function' ? await beginOAuth((uri) => beginLogin(uri, store)) : null;
+    if (session) {
+      await acceptAnswer(await session.result, session.redirectUri, store);
+      return;
+    }
+    const uri = redirectUri();
+    const problem = redirectProblem(uri);
+    if (problem) throw new Error(problem);
+    location.assign(await beginLogin(uri, store));
+  } catch (e) {
+    loginError = (e as Error).message;
+    notifyAuth();
+    throw e;
+  }
+}
 
 /**
  * Call once at start-up: when the page was opened by Spotify's redirect (`?code=…` or `?error=…`) and a login is in
@@ -272,18 +328,12 @@ export const lastLoginError = () => loginError;
  */
 export async function finishLoginFromUrl(store: Storage = localStorage): Promise<boolean> {
   const url = new URL(location.href);
-  const code = url.searchParams.get('code');
-  const error = url.searchParams.get('error');
-  if ((!code && !error) || !read(store).verifier) return false;
+  if ((!url.searchParams.has('code') && !url.searchParams.has('error')) || !read(store).verifier) return false;
+  const params = new URLSearchParams(url.searchParams);
   for (const k of ['code', 'error', 'state']) url.searchParams.delete(k);
   history.replaceState(null, '', url);
-  if (!code) {
-    loginError = error === 'access_denied' ? 'The Spotify login was cancelled.' : `Spotify login failed (${error}).`;
-    notifyAuth();
-    return false;
-  }
   try {
-    await completeLogin(code, redirectUri(), store);
+    await acceptAnswer(params, redirectUri(), store);
     loginError = '';
     return true;
   } catch (e) {
