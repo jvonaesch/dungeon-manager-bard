@@ -1,4 +1,5 @@
 /// <reference types="vitest/config" />
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 
 // The bundle leaves `react` and `react/jsx-runtime` out: the app provides them from `globalThis.DungeonManagerHost`.
@@ -26,6 +27,7 @@ export default defineConfig({
     minify: false,
   },
   test: {
+    alias: { '@dungeon-manager/host': fileURLToPath(new URL('./src/test/host.ts', import.meta.url)) },
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
     css: false,
