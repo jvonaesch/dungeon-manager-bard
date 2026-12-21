@@ -71,6 +71,10 @@ From the host API Bard uses `openExtensionView` and `openMenu` (`src/host.d.ts`)
 
 `.github/workflows/release.yml` follows the pattern of Dungeon Manager's Release workflow. Run it by hand (Actions > Release > Run workflow) with a new tag such as `v0.2.0`, or push a version tag (`git tag v0.2.0 && git push origin v0.2.0`). It first runs the CI workflow (format, lint, type check, tests, build; `ci.yml` is also callable) with the tag's version, so the package that is published is the one that passed, then creates the tag on the built commit and publishes the release with `bard-<version>.dmext`. A tag with a `-` (`v0.2.0-beta.1`), or the _prerelease_ input, makes it a pre-release. The release text comes from `.github/release-notes/<tag>.md` when it exists, else from `release-notes.md` (below its `## Notes` line; clear it after each release and set its base tag), else GitHub generates it; a line on how to import the package is added. Dungeon Manager's Settings > Extensions can download first-party extensions from these releases once Bard is in its `FIRST_PARTY` list (`src/extensions/external/firstParty.ts` there).
 
+## Releases
+
+A release always carries the plain `bard-<version>.dmext` file (Release workflow, `.github/workflows/release.yml`), which Settings > Extensions downloads. CI also keeps the package of every run: as `bard-dmext` (a zip, read by the Release workflow) and as the unzipped `bard-<version>.dmext` itself, so a build can be imported without unpacking anything. GitHub's own _Source code (zip)_ links on a release page are not the extension.
+
 ## Develop
 
 `npm install`, then `npm run lint`, `format:check`, `typecheck`, `test`, `build` (writes `dist/bard-<version>.dmext`, imported under Settings > App > Extensions). The code needs no checkout of Dungeon Manager: `react` and `react/jsx-runtime` are provided by the app at run time.

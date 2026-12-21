@@ -38,3 +38,10 @@ jobs:
           name: bard-dmext
           path: dist/*.dmext
           if-no-files-found: error
+      # The same file again, not zipped: downloading it from a run gives the .dmext itself, ready to import (the zipped
+      # artifact above is what the Release workflow reads).
+      - uses: actions/upload-artifact@v7
+        with:
+          archive: false
+          path: dist/*.dmext
+          if-no-files-found: error
