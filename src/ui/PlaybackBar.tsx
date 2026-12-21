@@ -1,72 +1,105 @@
-import { player, usePlayer, type Player } from '../player/playerStore';
+import { openExtensionView } from '@dungeon-manager/host';
+import { barVisible, player, usePlayer, type Player } from '../player/playerStore';
+import { BARD_VIEW } from '../view';
 import { formatTime } from './format';
-import { CloseIcon, NextIcon, PauseIcon, PlayIcon, PrevIcon, RepeatIcon } from './icons';
+import { ListIcon, NextIcon, PauseIcon, PlayIcon, PrevIcon, RepeatIcon, StopIcon } from './icons';
+import { nav, useNav, type Nav } from './nav';
 
-/** The bar across the bottom of the whole window (a shell slot), shown once the user activates it. */
-export function PlaybackBar({ p = player }: { p?: Player }) {
+/**
+ * The bar across the bottom of the whole window (a shell slot), shown while a track is loaded (switch it off in the
+ * Music tab's settings): the track on the left, controls and position in the middle, queue and volume on the right.
+ */
+export function PlaybackBar({ p = player, n = nav }: { p?: Player; n?: Nav }) {
   const s = usePlayer(p);
-  if (!s.barOpen) return null;
+  const { route } = useNav(n);
+  if (!barVisible(s)) return null;
   const track = s.queue[s.index];
   return (
     <div className="bard-bar" role="region" aria-label="Playback bar">
-      <div className="bard-bar__title">
-        <strong>{track?.title ?? 'Nothing playing'}</strong>
-        {track?.artist && <span> · {track.artist}</span>}
-        {s.error && <span className="bard-error"> · {s.error}</span>}
+      <div className="bard-bar__track">
+        {track?.image ? <img src={track.image} alt="" width={48} height={48} /> : <span className="bard-bar__art" />}
+        <div className="bard-bar__title">
+          <strong>{track?.title ?? 'Nothing playing'}</strong>
+          <span className={s.error ? 'bard-error' : undefined}>{s.error ?? track?.artist}</span>
+        </div>
       </div>
-      <div className="bard-bar__controls">
-        <button type="button" className="icon-button" title="Previous" onClick={() => p.previous()}>
-          <PrevIcon />
-        </button>
+      <div className="bard-bar__center">
+        <div className="bard-bar__controls">
+          <button
+            type="button"
+            className="icon-button"
+            title={`Repeat: ${s.repeat}`}
+            aria-label={`Repeat: ${s.repeat}`}
+            aria-pressed={s.repeat !== 'off'}
+            onClick={() => p.cycleRepeat()}
+          >
+            <RepeatIcon />
+            {s.repeat === 'one' && <sup>1</sup>}
+          </button>
+          <button
+            type="button"
+            className="icon-button"
+            title="Previous"
+            aria-label="Previous"
+            onClick={() => p.previous()}
+          >
+            <PrevIcon />
+          </button>
+          <button
+            type="button"
+            className="mana-button bard-bar__play"
+            title={s.playing ? 'Pause' : 'Play'}
+            aria-label={s.playing ? 'Pause' : 'Play'}
+            onClick={() => p.toggle()}
+          >
+            {s.playing ? <PauseIcon /> : <PlayIcon />}
+          </button>
+          <button type="button" className="icon-button" title="Next" aria-label="Next" onClick={() => p.next()}>
+            <NextIcon />
+          </button>
+          <button type="button" className="icon-button" title="Stop" aria-label="Stop" onClick={() => p.stop()}>
+            <StopIcon />
+          </button>
+        </div>
+        <div className="bard-bar__seek">
+          <span className="bard-bar__time">{formatTime(s.position)}</span>
+          <input
+            type="range"
+            aria-label="Position"
+            min={0}
+            max={s.duration || 0}
+            step={1}
+            value={Math.min(s.position, s.duration || 0)}
+            onChange={(e) => p.seek(Number(e.target.value))}
+          />
+          <span className="bard-bar__time">{formatTime(s.duration)}</span>
+        </div>
+      </div>
+      <div className="bard-bar__side">
         <button
           type="button"
           className="icon-button"
-          title={s.playing ? 'Pause' : 'Play'}
-          aria-label={s.playing ? 'Pause' : 'Play'}
-          onClick={() => p.toggle()}
+          title="Show queue"
+          aria-label="Show queue"
+          aria-pressed={route.page === 'queue'}
+          onClick={() => {
+            n.go({ page: 'queue' });
+            void openExtensionView('bard', BARD_VIEW);
+          }}
         >
-          {s.playing ? <PauseIcon /> : <PlayIcon />}
+          <ListIcon />
         </button>
-        <button type="button" className="icon-button" title="Next" onClick={() => p.next()}>
-          <NextIcon />
-        </button>
-        <button
-          type="button"
-          className="icon-button"
-          title={`Repeat: ${s.repeat}`}
-          aria-pressed={s.repeat !== 'off'}
-          onClick={() => p.cycleRepeat()}
-        >
-          <RepeatIcon />
-          {s.repeat === 'one' && <sup>1</sup>}
-        </button>
-      </div>
-      <div className="bard-bar__seek">
-        <span>{formatTime(s.position)}</span>
         <input
           type="range"
-          aria-label="Position"
+          className="bard-bar__volume"
+          aria-label="Volume"
           min={0}
-          max={s.duration || 0}
-          step={1}
-          value={Math.min(s.position, s.duration || 0)}
-          onChange={(e) => p.seek(Number(e.target.value))}
+          max={1}
+          step={0.05}
+          value={s.volume}
+          onChange={(e) => p.setVolume(Number(e.target.value))}
         />
-        <span>{formatTime(s.duration)}</span>
       </div>
-      <input
-        type="range"
-        className="bard-bar__volume"
-        aria-label="Volume"
-        min={0}
-        max={1}
-        step={0.05}
-        value={s.volume}
-        onChange={(e) => p.setVolume(Number(e.target.value))}
-      />
-      <button type="button" className="icon-button" title="Hide playback bar" onClick={() => p.setBarOpen(false)}>
-        <CloseIcon />
-      </button>
     </div>
   );
 }

@@ -6,17 +6,42 @@ import type { MusicProvider, ProviderAuth } from '../player/types';
  *
  * Until Spotify grants the app extended quota, it is in development mode: only the app owner and up to 5 users added
  * on its User Management page can log in (everybody else gets a 403 after a successful sign-in). `describeSpotifyError`
- * says so. Only the login exists so far: it calls the token endpoint of accounts.spotify.com, no Web API endpoint.
- * Playback needs the Web Playback SDK (Premium) and the scopes it asks for come with it. See DOCS.md#Spotify
+ * says so. Besides the token endpoint of accounts.spotify.com it calls the Web API (`spotifyRequest`: the library
+ * and starting playback); the sound itself comes from the Web Playback SDK (Premium, `player/spotifyBackend.ts`).
+ * See DOCS.md#Spotify
  */
 export const DEFAULT_CLIENT_ID = '32a0d54868e44981b503aaef2ba9045a';
 
 const AUTHORIZE = 'https://accounts.spotify.com/authorize';
 const TOKEN = 'https://accounts.spotify.com/api/token';
-/** Only what the app needs: nothing yet (login only). Add `streaming` & co. when playback is built. */
-const SCOPES: string[] = [];
+/**
+ * Only what the app needs: `streaming`, `user-read-email` and `user-read-private` for the Web Playback SDK, and the
+ * library scopes (saved songs, albums, playlists, followed artists). A login made with fewer scopes has to be repeated (`missingScopes`).
+ */
+export const SCOPES = [
+  'streaming',
+  'user-read-email',
+  'user-read-private',
+  'user-library-read',
+  'user-follow-read',
+  'playlist-read-private',
+  'playlist-read-collaborative',
+];
 
 const KEY = 'bard.spotify';
+
+/** The UI re-renders when the login state changes (a login finishing in the background, a logout, a failed refresh). */
+const authListeners = new Set<() => void>();
+let authVersion = 0;
+const notifyAuth = () => {
+  authVersion++;
+  authListeners.forEach((l) => l());
+};
+export const subscribeAuth = (l: () => void) => {
+  authListeners.add(l);
+  return () => void authListeners.delete(l);
+};
+export const authSnapshot = () => authVersion;
 
 interface Stored {
   /** The user's own client ID (override); empty means the built-in one. */
@@ -27,6 +52,8 @@ interface Stored {
   accessToken?: string;
   refreshToken?: string;
   expiresAt?: number;
+  /** The scopes Spotify granted, space separated. */
+  scope?: string;
 }
 
 function read(store: Storage): Stored {
@@ -152,6 +179,7 @@ interface TokenAnswer {
   access_token: string;
   refresh_token?: string;
   expires_in: number;
+  scope?: string;
 }
 
 function keep(store: Storage, t: TokenAnswer) {
@@ -160,8 +188,10 @@ function keep(store: Storage, t: TokenAnswer) {
     // A refresh answer may leave out the refresh token: keep the old one then.
     ...(t.refresh_token ? { refreshToken: t.refresh_token } : {}),
     expiresAt: Date.now() + t.expires_in * 1000,
+    ...(t.scope !== undefined ? { scope: t.scope } : {}),
     verifier: undefined,
   });
+  notifyAuth();
 }
 
 async function tokenRequest(body: Record<string, string>, fetchFn: typeof fetch): Promise<TokenAnswer> {
@@ -249,6 +279,7 @@ export async function finishLoginFromUrl(store: Storage = localStorage): Promise
   history.replaceState(null, '', url);
   if (!code) {
     loginError = error === 'access_denied' ? 'The Spotify login was cancelled.' : `Spotify login failed (${error}).`;
+    notifyAuth();
     return false;
   }
   try {
@@ -257,6 +288,7 @@ export async function finishLoginFromUrl(store: Storage = localStorage): Promise
     return true;
   } catch (e) {
     loginError = (e as Error).message;
+    notifyAuth();
     return false;
   }
 }
@@ -271,15 +303,64 @@ export function spotifyLogout(store: Storage = localStorage) {
     accessToken: undefined,
     refreshToken: undefined,
     expiresAt: undefined,
+    scope: undefined,
     verifier: undefined,
     usedClientId: undefined,
   });
+  notifyAuth();
+}
+
+/** The scopes Bard needs that the saved login lacks (all of them for a login made before Bard asked for any). */
+export function missingScopes(store: Storage = localStorage): string[] {
+  const granted = new Set((read(store).scope ?? '').split(/\s+/));
+  return SCOPES.filter((s) => !granted.has(s));
+}
+
+const API = 'https://api.spotify.com/v1';
+
+/**
+ * A Web API request with the user's token. A 429 with a short `Retry-After` is retried once; any other failure throws
+ * an error with a readable message (`describeSpotifyError`). Answers 204 with `undefined`.
+ */
+export async function spotifyRequest<T>(
+  path: string,
+  init: { method?: string; body?: unknown } = {},
+  store: Storage = localStorage,
+  fetchFn: typeof fetch = fetch,
+): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    const token = await accessToken(store, fetchFn);
+    if (!token) throw new Error('You are not logged in to Spotify.');
+    const res = await fetchFn(`${API}${path}`, {
+      method: init.method ?? 'GET',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        ...(init.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+      },
+      body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
+    });
+    if (res.ok) return (res.status === 204 ? undefined : await res.json()) as T;
+    const wait = Number(res.headers.get('Retry-After'));
+    if (res.status === 429 && attempt === 0 && wait > 0 && wait <= 5) {
+      const quota = (
+        (await res
+          .clone()
+          .json()
+          .catch(() => undefined)) as { reason?: string } | undefined
+      )?.reason;
+      if (quota !== 'QUOTA_EXCEEDED') {
+        await new Promise((r) => setTimeout(r, wait * 1000));
+        continue;
+      }
+    }
+    throw await failure(res);
+  }
 }
 
 export const spotifyProvider: MusicProvider = {
   id: 'spotify',
   name: 'Spotify',
   auth: () => spotifyAuth(),
-  playable: false,
-  note: 'Playback (Web Playback SDK, Premium) is not built yet.',
+  playable: true,
+  note: 'Playback in the app needs Spotify Premium.',
 };

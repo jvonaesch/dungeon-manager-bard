@@ -2,7 +2,7 @@
   "name": "dungeon-manager-bard",
   "version": "0.1.0",
   "private": true,
-  "description": "Bard: a music player extension for Dungeon Manager (local files, Spotify, Deezer).",
+  "description": "Bard: a music player extension for Dungeon Manager (local files, Spotify).",
   "type": "module",
   "scripts": {
     "build": "vite build && node scripts/package.mjs",
@@ -10,7 +10,8 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "dev:host": "node scripts/run-local.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

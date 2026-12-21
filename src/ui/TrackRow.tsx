@@ -1,0 +1,54 @@
+import type { HTMLAttributes, ReactNode } from 'react';
+import type { Track } from '../player/types';
+import { formatTime } from './format';
+import { PlayIcon } from './icons';
+
+/** One track as a row: number or play icon, cover, title and artist, optionally the album, and the time on the right. */
+export function TrackRow({
+  track,
+  number,
+  current,
+  showAlbum = false,
+  onPlay,
+  trailing,
+  className = '',
+  rowProps,
+}: {
+  track: Track;
+  number?: number;
+  current: boolean;
+  showAlbum?: boolean;
+  onPlay: () => void;
+  /** Something after the time, outside the row's button (a remove button). */
+  trailing?: ReactNode;
+  className?: string;
+  /** Extra attributes of the row, e.g. the drag and drop handlers of the queue. */
+  rowProps?: HTMLAttributes<HTMLLIElement>;
+}) {
+  return (
+    <li
+      className={`bard-row${showAlbum ? ' bard-row--album' : ''}${className ? ` ${className}` : ''}`}
+      aria-current={current}
+      {...rowProps}
+    >
+      <button type="button" className="bard-row__main" aria-label={`Play ${track.title}`} onClick={onPlay}>
+        <span className="bard-row__num">
+          <span className="bard-row__digit">{number ?? ''}</span>
+          <span className="bard-row__play">
+            <PlayIcon />
+          </span>
+        </span>
+        <span className="bard-row__title">
+          {track.image ? <img src={track.image} alt="" width={40} height={40} /> : <span className="bard-row__art" />}
+          <span className="bard-row__text">
+            <strong>{track.title}</strong>
+            {track.artist && <span>{track.artist}</span>}
+          </span>
+        </span>
+        {showAlbum && <span className="bard-row__album">{track.album}</span>}
+        <span className="bard-row__time">{formatTime(track.duration ?? NaN)}</span>
+      </button>
+      {trailing}
+    </li>
+  );
+}

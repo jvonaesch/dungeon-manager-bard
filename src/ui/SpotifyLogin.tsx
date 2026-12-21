@@ -4,6 +4,7 @@ import {
   DEFAULT_CLIENT_ID,
   isClientId,
   lastLoginError,
+  missingScopes,
   redirectProblem,
   redirectUri,
   savedClientId,
@@ -12,6 +13,10 @@ import {
   spotifyLogout,
   startLogin,
 } from '../providers/spotify';
+import { useSpotifyAuth } from './useAuth';
+
+/** The "Use my own Spotify app" box is hidden for now; the code behind it stays (DOCS.md#Spotify). */
+const SHOW_OWN_APP = false;
 
 /** Spotify's own words for credit, shown wherever Spotify is used (the official logo asset still has to be added). */
 function Attribution() {
@@ -27,22 +32,36 @@ function Attribution() {
 }
 
 /** The Spotify account row: log in (the app's own client ID, or your own as an override), or log out. */
-export function SpotifyLogin() {
+export function SpotifyLogin({ onChange }: { onChange?: () => void }) {
   const [, refresh] = useState(0);
+  useSpotifyAuth();
   const [own, setOwn] = useState(() => (isClientId(savedClientId()) ? savedClientId() : ''));
   const [error, setError] = useState(lastLoginError);
   const uri = redirectUri();
   const problem = redirectProblem(uri);
 
   if (spotifyAuth() === 'signed-in') {
+    const outdated = missingScopes().length > 0;
     return (
       <div className="bard-account">
-        <span>Signed in. Playback is not built yet.</span>
+        <span>{outdated ? 'Signed in, but Bard needs more permissions (library, playback).' : 'Signed in.'}</span>
+        {outdated && (
+          <button
+            type="button"
+            className="mana-button"
+            onClick={() => void startLogin().catch((e: Error) => setError(e.message))}
+          >
+            Log in again
+          </button>
+        )}
+        {error && <p className="bard-error">{error}</p>}
+        <p className="bard-note">Playing music in the app needs Spotify Premium.</p>
         <button
           type="button"
           className="secondary-button"
           onClick={() => {
             spotifyLogout();
+            onChange?.();
             refresh((n) => n + 1);
           }}
         >
@@ -61,7 +80,7 @@ export function SpotifyLogin() {
         onClick={() => {
           setError('');
           try {
-            setClientId(own);
+            setClientId(SHOW_OWN_APP ? own : '');
           } catch (e) {
             return setError((e as Error).message);
           }
@@ -76,23 +95,25 @@ export function SpotifyLogin() {
         Until Spotify has approved this app for everyone, only its owner and a few invited users can log in; others see
         an error after signing in.
       </p>
-      <details className="bard-note">
-        <summary>Use my own Spotify app</summary>
-        <input
-          className="text-input"
-          aria-label="Spotify client ID"
-          placeholder={DEFAULT_CLIENT_ID}
-          value={own}
-          onChange={(e) => setOwn(e.target.value)}
-        />
-        <p>
-          Client ID in use: <code>{own.trim() || activeClientId()}</code>. In your app at{' '}
-          <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noreferrer">
-            developer.spotify.com/dashboard
-          </a>
-          , add this redirect URI: <code>{uri}</code>
-        </p>
-      </details>
+      {SHOW_OWN_APP && (
+        <details className="bard-note">
+          <summary>Use my own Spotify app</summary>
+          <input
+            className="text-input"
+            aria-label="Spotify client ID"
+            placeholder={DEFAULT_CLIENT_ID}
+            value={own}
+            onChange={(e) => setOwn(e.target.value)}
+          />
+          <p>
+            Client ID in use: <code>{own.trim() || activeClientId()}</code>. In your app at{' '}
+            <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noreferrer">
+              developer.spotify.com/dashboard
+            </a>
+            , add this redirect URI: <code>{uri}</code>
+          </p>
+        </details>
+      )}
       <Attribution />
     </div>
   );

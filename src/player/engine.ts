@@ -15,7 +15,10 @@ export function createHtmlAudioBackend(): AudioBackend {
     load: (url) => {
       audio.src = url;
     },
-    play: () => audio.play(),
+    play: () =>
+      audio.play().catch(() => {
+        throw new Error('Playback was blocked or failed.');
+      }),
     pause: () => audio.pause(),
     seek: (s) => {
       audio.currentTime = s;

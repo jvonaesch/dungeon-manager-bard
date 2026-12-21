@@ -1,97 +1,551 @@
-.bard-bar {
+/* Bard. Uses the host's design tokens (theme.css), buttons (.mana-button, .secondary-button, .icon-button) and
+   inputs, so it follows the app's themes. Times are always right-aligned in a column of their own. */
+
+/* The host's wrapper has no height of its own: give it the panel's, so that the tab (and only the tab) scrolls. */
+.extension-view:has(> .bard-tab) {
+  height: 100%;
+  min-height: 0;
   display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.35rem 0.75rem;
-  border-top: 1px solid var(--border, currentColor);
-  background: var(--surface, Canvas);
+  flex-direction: column;
 }
-.bard-bar__title {
-  flex: 1 1 12rem;
+.bard-tab {
+  box-sizing: border-box;
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+  overflow-y: auto;
+  padding: 20px 24px 32px;
+}
+
+.bard-tab h1 {
+  margin: 0;
+}
+.bard-title {
+  flex: 1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.bard-bar__controls {
-  display: flex;
-  gap: 0.25rem;
-}
-.bard-bar__seek {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  flex: 2 1 14rem;
-}
-.bard-bar__seek input {
-  flex: 1;
-}
-.bard-bar__volume {
-  width: 6rem;
-}
-.bard-tab {
-  padding: 1rem;
-  overflow: auto;
-}
-.bard-queue {
-  list-style: none;
-  padding: 0;
-}
-.bard-queue li {
-  display: flex;
-  gap: 0.5rem;
-  justify-content: space-between;
-}
-.bard-queue li[aria-current='true'] {
-  font-weight: 600;
-}
-.bard-link {
-  background: none;
-  border: 0;
-  color: inherit;
-  cursor: pointer;
-  padding: 0;
-  text-align: left;
-}
-.bard-note,
-.bard-error {
-  opacity: 0.75;
-  font-size: 0.85em;
-}
-.bard-tab section {
-  margin-bottom: 20px;
+.bard-tab h2 {
+  margin: 0 0 16px;
 }
 .bard-tab h3 {
-  margin-bottom: 8px;
-}
-.bard-tab__actions,
-.bard-account {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-}
-.bard-account .bard-note {
-  flex-basis: 100%;
-  margin: 0;
-  color: var(--color-text-muted);
-}
-.bard-queue li {
-  padding: 4px 0;
-  border-bottom: var(--stroke, 1px) solid var(--color-border);
-}
-.bard-queue li[aria-current='true'] {
-  color: var(--color-mana-1);
+  margin: 28px 0 8px;
 }
 .bard-note,
 .bard-error {
+  font-size: 0.85em;
   color: var(--color-text-muted);
 }
 .bard-error {
   color: var(--color-danger);
 }
-.bard-bar {
-  border-top-color: var(--color-border);
+.bard-eyebrow {
+  font-size: 0.75em;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+.bard-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* ---- Header and navigation ---- */
+.bard-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+.bard-nav {
+  flex: none;
+}
+.bard-section-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+/* ---- Search and filter buttons ---- */
+.bard-search {
+  display: block;
+  width: 100%;
+  max-width: 28rem;
+  margin-bottom: 16px;
+}
+.bard-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 24px;
+}
+.bard-dashed {
+  border-style: dashed;
+  color: var(--color-text-muted);
+}
+
+/* ---- Panels (the library grid) ---- */
+.bard-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+  gap: 24px 20px;
+  margin: 0 0 32px;
+  padding: 0;
+  list-style: none;
+}
+.bard-panel {
+  position: relative;
+  border-radius: var(--radius);
+}
+.bard-panel__open {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  padding: 12px;
+  border: var(--stroke) solid transparent;
+  border-radius: var(--radius);
   background: var(--color-surface);
   color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--duration, 120ms) var(--ease, ease);
+}
+.bard-panel__open:hover,
+.bard-panel:focus-within .bard-panel__open {
+  background: var(--color-surface-raised);
+}
+.bard-panel__open .bard-cover {
+  margin-bottom: 8px;
+}
+.bard-panel__open strong {
+  color: var(--color-text-strong);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bard-panel__open > span:last-child {
+  color: var(--color-text-muted);
+  font-size: 0.85em;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.bard-panel__slot {
+  position: absolute;
+  inset: 12px 12px auto;
+  aspect-ratio: 1;
+  pointer-events: none;
+}
+.bard-panel__play {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  pointer-events: auto;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  opacity: 0;
+  transform: translateY(6px);
+  transition:
+    opacity var(--duration, 120ms) var(--ease, ease),
+    transform var(--duration, 120ms) var(--ease, ease);
+}
+.bard-panel:hover .bard-panel__play,
+.bard-panel:focus-within .bard-panel__play {
+  opacity: 1;
+  transform: none;
+}
+
+/* ---- Folders ---- */
+.bard-newfolder {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.bard-panel__pin {
+  position: absolute;
+  top: 20px;
+  left: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius);
+  background: var(--color-surface-raised);
+  color: var(--color-mana-1);
+  pointer-events: none;
+}
+.bard-panel__menu {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  opacity: 0;
+}
+.bard-panel:hover .bard-panel__menu,
+.bard-panel:focus-within .bard-panel__menu {
+  opacity: 1;
+}
+.bard-move {
+  max-width: 9rem;
+}
+.bard-cover--mosaic {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.bard-cover--mosaic img {
+  aspect-ratio: 1;
+}
+.bard-cover--mosaic .bard-cover__empty {
+  grid-column: 1 / -1;
+  grid-row: 1 / -1;
+}
+
+.bard-grid__separator {
+  grid-column: 1 / -1;
+  height: 0;
+  margin: 0;
+  border-top: var(--stroke) solid var(--color-border);
+}
+
+/* ---- Covers ---- */
+.bard-cover {
+  display: block;
+  position: relative;
+  aspect-ratio: 1;
+  width: 100%;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: var(--color-surface-raised);
+}
+.bard-cover--round {
+  border-radius: 50%;
+}
+.bard-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.bard-cover__empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  color: var(--color-text-muted);
+}
+.bard-cover__empty svg {
+  width: 40%;
+  height: 40%;
+}
+.bard-cover__empty--liked {
+  background: linear-gradient(135deg, var(--color-mana-2), var(--color-mana-1));
+  color: var(--color-on-mana);
+}
+
+/* ---- Playlist / album / artist page ---- */
+.bard-collection {
+  display: flex;
+  align-items: flex-end;
+  gap: 28px;
+  margin-bottom: 28px;
+}
+.bard-collection .bard-cover {
+  flex: none;
+  width: clamp(140px, 22vw, 224px);
+}
+.bard-collection__text {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.bard-collection__text h2 {
+  margin: 0;
+  font-size: clamp(1.6rem, 4vw, 2.6rem);
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+.bard-collection__text p {
+  margin: 0;
+}
+.bard-collection .bard-actions {
+  margin-top: 8px;
+}
+
+/* ---- Track rows ---- */
+.bard-rows {
+  margin: 0 0 24px;
+  padding: 0;
+  list-style: none;
+}
+.bard-row {
+  display: flex;
+  align-items: center;
+  border-radius: var(--radius);
+}
+.bard-row:hover {
+  background: var(--color-hover);
+}
+.bard-row__main {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 36px minmax(0, 1fr) 64px;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+  padding: 6px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.bard-row--album .bard-row__main {
+  grid-template-columns: 36px minmax(0, 3fr) minmax(0, 2fr) 64px;
+}
+.bard-row__main:focus-visible {
+  outline: var(--focus-width, 2px) solid var(--color-focus);
+  border-radius: var(--radius);
+}
+.bard-row__num {
+  display: grid;
+  place-items: center end;
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.bard-row__num > * {
+  grid-area: 1 / 1;
+}
+.bard-row__play {
+  display: none;
+  color: var(--color-text-strong);
+}
+.bard-row__main:hover .bard-row__digit,
+.bard-row__main:focus-visible .bard-row__digit {
+  display: none;
+}
+.bard-row__main:hover .bard-row__play,
+.bard-row__main:focus-visible .bard-row__play {
+  display: inline-flex;
+}
+.bard-row__title {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+.bard-row__title img,
+.bard-row__art {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: calc(var(--radius) - 2px);
+  background: var(--color-surface-raised);
+  object-fit: cover;
+}
+.bard-row__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.bard-row__text > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bard-row__text strong {
+  color: var(--color-text-strong);
+  font-weight: 600;
+}
+.bard-row__text span,
+.bard-row__album,
+.bard-row__time {
+  color: var(--color-text-muted);
+  font-size: 0.9em;
+}
+.bard-row__album {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bard-row__time {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.bard-row[aria-current='true'] .bard-row__text strong,
+.bard-row[aria-current='true'] .bard-row__digit {
+  color: var(--color-mana-1);
+}
+.bard-row__remove {
+  flex: none;
+  margin-right: 8px;
+}
+
+/* ---- Queue drag and drop ---- */
+.bard-row--draggable {
+  cursor: grab;
+}
+.bard-row--dragging {
+  opacity: 0.4;
+}
+.bard-row--drop-above {
+  box-shadow: 0 -2px 0 var(--color-mana-1);
+}
+.bard-row--drop-below {
+  box-shadow: 0 2px 0 var(--color-mana-1);
+}
+
+/* ---- Hero (logged out), cards, settings ---- */
+.bard-hero {
+  max-width: 34rem;
+  margin: 48px auto;
+  padding: 32px;
+  border: var(--stroke) solid var(--color-border);
+  border-radius: calc(var(--radius) * 2);
+  background: var(--color-surface);
+}
+.bard-hero p {
+  margin: 0 0 20px;
+}
+.bard-card {
+  max-width: 42rem;
+  margin-bottom: 20px;
+  padding: 20px 24px;
+  border: var(--stroke) solid var(--color-border);
+  border-radius: calc(var(--radius) * 2);
+  background: var(--color-surface);
+}
+.bard-card h3 {
+  margin-top: 0;
+}
+.bard-account {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.bard-account .bard-note,
+.bard-account .bard-error {
+  flex-basis: 100%;
+  margin: 0;
+}
+.bard-setting {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  cursor: pointer;
+}
+
+/* ---- Playback bar ---- */
+.bard-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 24px;
+  padding: 10px 20px;
+  border-top: var(--stroke) solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+.bard-bar__track {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.bard-bar__track img,
+.bard-bar__art {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: calc(var(--radius) - 2px);
+  background: var(--color-surface-raised);
+  object-fit: cover;
+}
+.bard-bar__title {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.bard-bar__title > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bard-bar__title strong {
+  color: var(--color-text-strong);
+}
+.bard-bar__title span {
+  font-size: 0.85em;
+  color: var(--color-text-muted);
+}
+.bard-bar__title .bard-error {
+  color: var(--color-danger);
+}
+.bard-bar__center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.bard-bar__controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.bard-bar__controls .icon-button[aria-pressed='true'],
+.bard-bar__side .icon-button[aria-pressed='true'] {
+  color: var(--color-mana-1);
+}
+.bard-bar__play {
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+}
+.bard-bar__seek {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  max-width: 42rem;
+}
+.bard-bar__seek input {
+  flex: 1;
+  min-width: 0;
+}
+.bard-bar__time {
+  width: 3.2em;
+  color: var(--color-text-muted);
+  font-size: 0.8em;
+  font-variant-numeric: tabular-nums;
+}
+.bard-bar__seek .bard-bar__time:first-child {
+  text-align: right;
+}
+.bard-bar__side {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+}
+.bard-bar input[type='range'] {
+  accent-color: var(--color-mana-1);
+}
+.bard-bar__volume {
+  width: 7rem;
 }

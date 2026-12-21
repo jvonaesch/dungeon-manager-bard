@@ -1,5 +1,6 @@
 import { openExtensionView } from '@dungeon-manager/host';
 import { BARD_VIEW } from './view';
+import { nav } from './ui/nav';
 import { player } from './player/playerStore';
 import type { BardExtension } from './contract';
 
@@ -7,9 +8,17 @@ import type { BardExtension } from './contract';
 export const BARD_COMMANDS: NonNullable<BardExtension['commands']> = [
   { id: 'bard.open', title: 'Bard: Open music tab', run: () => void openExtensionView('bard', BARD_VIEW) },
   {
+    id: 'bard.openQueue',
+    title: 'Bard: Show queue',
+    run: () => {
+      nav.go({ page: 'queue' });
+      void openExtensionView('bard', BARD_VIEW);
+    },
+  },
+  {
     id: 'bard.toggleBar',
     title: 'Bard: Toggle playback bar',
-    run: () => player.setBarOpen(!player.getState().barOpen),
+    run: () => player.setBarEnabled(!player.getState().barEnabled),
   },
   {
     id: 'bard.playPause',

@@ -1,3 +1,5 @@
 dist
 host
 node_modules
+.dm-host
+.dm-local

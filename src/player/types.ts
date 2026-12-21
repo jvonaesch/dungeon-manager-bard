@@ -7,7 +7,10 @@ export interface Track {
   artist?: string;
   /** Seconds, when known. */
   duration?: number;
-  /** URL the audio backend can play (a blob URL for local files). */
+  album?: string;
+  /** Small cover image URL, when the provider has one. */
+  image?: string;
+  /** What the audio backend plays: a blob URL for local files, a `spotify:track:…` URI for Spotify. */
   url?: string;
 }
 

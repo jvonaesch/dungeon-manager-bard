@@ -1,65 +1,58 @@
-import { useRef } from 'react';
-import { player, usePlayer, type Player } from '../player/playerStore';
-import { tracksFromFiles } from '../providers/local';
-import { SpotifyLogin } from './SpotifyLogin';
-import { formatTime } from './format';
+import { useState } from 'react';
+import { player, type Player } from '../player/playerStore';
+import { libraryApi, type LibraryApi } from '../providers/spotifyLibrary';
+import { spotifyAuth } from '../providers/spotify';
+import { useSpotifyAuth } from './useAuth';
+import { Collection } from './Collection';
+import { BackIcon } from './icons';
+import { FolderView, Library } from './Library';
+import type { LibraryCache, LibraryFilter } from './libraryHooks';
+import { nav, useNav, type Nav } from './nav';
+import { Segmented } from './Segmented';
+import { QueueView } from './QueueView';
+import { SettingsView } from './SettingsView';
 
-/** The Bard tab: pick local files, see the queue and the providers, switch the playback bar on. */
-export function BardTab({ p = player }: { p?: Player }) {
-  const s = usePlayer(p);
-  const input = useRef<HTMLInputElement>(null);
+const PAGES = [
+  { page: 'library', label: 'Library' },
+  { page: 'queue', label: 'Queue' },
+  { page: 'settings', label: 'Settings' },
+] as const;
+
+/** The Music tab: the library of panels, a playlist/album/artist, the queue and the settings. */
+export function BardTab({ p = player, n = nav, api = libraryApi }: { p?: Player; n?: Nav; api?: LibraryApi }) {
+  const { route, canBack } = useNav(n);
+  useSpotifyAuth();
+  const [kind, setKind] = useState<LibraryFilter>('all');
+  const [query, setQuery] = useState('');
+  const [cache] = useState<LibraryCache>(() => new Map());
+  const top = route.page === 'collection' || route.page === 'folder' ? 'library' : route.page;
+
   return (
     <div className="bard-tab">
-      <h2>Bard</h2>
-      <section>
-        <h3>Local files</h3>
-        <input
-          ref={input}
-          type="file"
-          accept="audio/*"
-          multiple
-          hidden
-          aria-label="Choose audio files"
-          onChange={(e) => {
-            const tracks = tracksFromFiles(e.target.files ?? []);
-            if (tracks.length) void p.playQueue([...s.queue, ...tracks], s.queue.length);
-            e.target.value = '';
-          }}
-        />
-        <button type="button" className="secondary-button" onClick={() => input.current?.click()}>
-          Add audio files…
-        </button>{' '}
-        <label>
-          <input type="checkbox" checked={s.barOpen} onChange={(e) => p.setBarOpen(e.target.checked)} /> Show playback
-          bar
-        </label>
-      </section>
-      <section>
-        <h3>Queue</h3>
-        {s.queue.length === 0 && <p>Nothing queued yet.</p>}
-        <ol className="bard-queue">
-          {s.queue.map((t, i) => (
-            <li key={t.id} aria-current={i === s.index}>
-              <button type="button" className="bard-link" onClick={() => void p.playQueue(s.queue, i)}>
-                {t.title}
-              </button>
-              <span>{formatTime(t.duration ?? NaN)}</span>
-              <button
-                type="button"
-                className="bard-link"
-                aria-label={`Remove ${t.title}`}
-                onClick={() => p.removeAt(i)}
-              >
-                ×
-              </button>
-            </li>
-          ))}
-        </ol>
-      </section>
-      <section>
-        <h3>Spotify</h3>
-        <SpotifyLogin />
-      </section>
+      <header className="bard-head">
+        {canBack ? (
+          <button type="button" className="icon-button" aria-label="Back" title="Back" onClick={() => n.back()}>
+            <BackIcon />
+          </button>
+        ) : (
+          <h1 className="bard-title">{spotifyAuth() === 'signed-in' ? 'Bard (Spotify)' : 'Bard'}</h1>
+        )}
+        <div className="bard-nav">
+          <Segmented
+            label="Music"
+            value={top}
+            choices={PAGES.map((x) => ({ value: x.page, label: x.label }))}
+            onChange={(page) => n.go({ page })}
+          />
+        </div>
+      </header>
+      {route.page === 'library' && (
+        <Library p={p} n={n} api={api} cache={cache} kind={kind} setKind={setKind} query={query} setQuery={setQuery} />
+      )}
+      {route.page === 'folder' && <FolderView id={route.id} p={p} n={n} api={api} cache={cache} />}
+      {route.page === 'collection' && <Collection item={route.item} p={p} n={n} api={api} />}
+      {route.page === 'queue' && <QueueView p={p} />}
+      {route.page === 'settings' && <SettingsView p={p} onAccountChange={() => cache.clear()} />}
     </div>
   );
 }

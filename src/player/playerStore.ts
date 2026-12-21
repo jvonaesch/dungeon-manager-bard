@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { createHtmlAudioBackend } from './engine';
+import { createSpotifyBackend } from './spotifyBackend';
 import type { AudioBackend, Track } from './types';
 
 export type RepeatMode = 'off' | 'all' | 'one';
@@ -13,10 +14,27 @@ export interface PlayerState {
   duration: number;
   volume: number;
   repeat: RepeatMode;
-  /** Whether the playback bar across the window is shown. */
-  barOpen: boolean;
+  /** The setting: whether the playback bar may show at all (it shows while a track is loaded). */
+  barEnabled: boolean;
   error?: string;
 }
+
+const SETTINGS_KEY = 'bard.settings';
+
+function loadBarEnabled(store: Pick<Storage, 'getItem'>): boolean {
+  try {
+    return (JSON.parse(store.getItem(SETTINGS_KEY) ?? '{}') as { barEnabled?: boolean }).barEnabled !== false;
+  } catch {
+    return true;
+  }
+}
+
+/** The bar shows while a track is loaded (playing or paused), unless it is switched off in the settings. */
+export const barVisible = (s: PlayerState): boolean => s.barEnabled && s.index >= 0;
+
+/** The audio output of a provider: Spotify has its own, everything else plays through an `<audio>` element. */
+export const backendFor = (provider: string): AudioBackend =>
+  provider === 'spotify' ? createSpotifyBackend() : createHtmlAudioBackend();
 
 const initial: PlayerState = {
   queue: [],
@@ -26,26 +44,34 @@ const initial: PlayerState = {
   duration: 0,
   volume: 0.8,
   repeat: 'off',
-  barOpen: false,
+  barEnabled: true,
 };
 
 /**
- * The player: one queue, one audio backend, a tiny observable store (no dependencies). The backend is created on first
- * use, so importing the module costs nothing; tests inject a fake with `createPlayer(backend)`.
+ * The player: one queue, an audio backend per provider (only the active one plays), a tiny observable store (no
+ * dependencies). A backend is created on first use, so importing the module costs nothing; tests inject a fake with
+ * `createPlayer(() => backend)`.
  */
-export function createPlayer(makeBackend: () => AudioBackend = createHtmlAudioBackend) {
-  let state = initial;
-  let backend: AudioBackend | undefined;
+export function createPlayer(
+  makeBackend: (provider: string) => AudioBackend = backendFor,
+  settings: Pick<Storage, 'getItem' | 'setItem'> = localStorage,
+) {
+  let state: PlayerState = { ...initial, barEnabled: loadBarEnabled(settings) };
+  const backends = new Map<string, AudioBackend>();
+  let active = 'local';
   const listeners = new Set<() => void>();
   const set = (patch: Partial<PlayerState>) => {
     state = { ...state, ...patch };
     listeners.forEach((l) => l());
   };
-  const audio = () => {
+  const audio = (provider = active) => {
+    let backend = backends.get(provider);
     if (!backend) {
-      backend = makeBackend();
+      backend = makeBackend(provider);
+      backends.set(provider, backend);
       backend.setVolume(state.volume);
       backend.on((e) => {
+        if (provider !== active) return;
         if (e.type === 'time') set({ position: e.position, duration: e.duration });
         else if (e.type === 'error') set({ playing: false, error: e.message });
         else player.next(true);
@@ -57,14 +83,18 @@ export function createPlayer(makeBackend: () => AudioBackend = createHtmlAudioBa
   async function start(index: number) {
     const track = state.queue[index];
     if (!track?.url) return;
-    set({ index, position: 0, duration: track.duration ?? 0, error: undefined, barOpen: true });
+    if (track.provider !== active) {
+      backends.get(active)?.pause();
+      active = track.provider;
+    }
+    set({ index, position: 0, duration: track.duration ?? 0, error: undefined });
     const b = audio();
     b.load(track.url);
     try {
       await b.play();
-      set({ playing: true });
-    } catch {
-      set({ playing: false, error: 'Playback was blocked or failed.' });
+      if (state.queue[state.index] === track) set({ playing: true });
+    } catch (e) {
+      set({ playing: false, error: (e as Error).message || 'Playback was blocked or failed.' });
     }
   }
 
@@ -91,9 +121,12 @@ export function createPlayer(makeBackend: () => AudioBackend = createHtmlAudioBa
         audio().pause();
         set({ playing: false });
       } else {
-        void audio()
+        audio()
           .play()
-          .then(() => set({ playing: true }));
+          .then(
+            () => set({ playing: true }),
+            (e: Error) => set({ error: e.message }),
+          );
       }
     },
     /** `auto` is a track that ended on its own: it honours repeat. */
@@ -102,8 +135,15 @@ export function createPlayer(makeBackend: () => AudioBackend = createHtmlAudioBa
       if (auto && repeat === 'one') return void start(index);
       if (index + 1 < queue.length) return void start(index + 1);
       if (repeat === 'all' && queue.length) return void start(0);
+      // The end of the queue: stopped, so the bar goes away.
       audio().pause();
-      set({ playing: false, position: 0 });
+      set({ playing: false, position: 0, index: -1 });
+    },
+    /** Stops playback; the queue stays, the bar goes away. */
+    stop() {
+      if (state.index < 0) return;
+      audio().pause();
+      set({ playing: false, position: 0, index: -1 });
     },
     previous() {
       // Like most players: within the first seconds go to the previous track, otherwise restart this one.
@@ -116,14 +156,37 @@ export function createPlayer(makeBackend: () => AudioBackend = createHtmlAudioBa
     },
     setVolume(volume: number) {
       const v = Math.min(1, Math.max(0, volume));
-      audio().setVolume(v);
+      backends.forEach((b) => b.setVolume(v));
       set({ volume: v });
     },
     cycleRepeat() {
       set({ repeat: state.repeat === 'off' ? 'all' : state.repeat === 'all' ? 'one' : 'off' });
     },
-    setBarOpen(barOpen: boolean) {
-      set({ barOpen });
+    /** The setting that switches the playback bar on or off; it is remembered. */
+    setBarEnabled(barEnabled: boolean) {
+      try {
+        settings.setItem(SETTINGS_KEY, JSON.stringify({ barEnabled }));
+      } catch {
+        // Storage may be unavailable; the setting then lasts for this session only.
+      }
+      set({ barEnabled });
+    },
+    /** Moves the track at `from` to position `to`; what plays keeps playing. */
+    move(from: number, to: number) {
+      const { queue, index } = state;
+      if (from === to || from < 0 || to < 0 || from >= queue.length || to >= queue.length) return;
+      const q = [...queue];
+      q.splice(to, 0, ...q.splice(from, 1));
+      let next = index;
+      if (from === index) next = to;
+      else if (from < index && to >= index) next--;
+      else if (from > index && to <= index) next++;
+      set({ queue: q, index: next });
+    },
+    /** Empties the queue (and stops). */
+    clear() {
+      if (state.index >= 0) audio().pause();
+      set({ queue: [], index: -1, playing: false, position: 0 });
     },
     removeAt(i: number) {
       if (i === state.index) return;

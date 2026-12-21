@@ -10,25 +10,15 @@ import {
   describeSpotifyError,
   redirectProblem,
   redirectUri,
+  missingScopes,
+  SCOPES,
   setClientId,
   spotifyAuth,
+  spotifyRequest,
   spotifyLogout,
 } from './spotify';
 import { PROVIDERS } from '.';
-
-function memoryStorage(): Storage {
-  const m = new Map<string, string>();
-  return {
-    getItem: (k) => m.get(k) ?? null,
-    setItem: (k, v) => void m.set(k, v),
-    removeItem: (k) => void m.delete(k),
-    clear: () => m.clear(),
-    key: () => null,
-    get length() {
-      return m.size;
-    },
-  };
-}
+import { memoryStorage } from '../test/memoryStorage';
 
 describe('local files', () => {
   it('keeps audio files, sorted naturally, with titles', () => {
@@ -51,7 +41,7 @@ describe('spotify login', () => {
     const store = memoryStorage();
     const url = new URL(await beginLogin('http://127.0.0.1/cb', store));
     expect(url.searchParams.get('client_id')).toBe(DEFAULT_CLIENT_ID);
-    expect(url.searchParams.has('scope')).toBe(false);
+    expect(url.searchParams.get('scope')).toBe(SCOPES.join(' '));
     expect(url.searchParams.get('code_challenge_method')).toBe('S256');
     expect(spotifyAuth(store)).toBe('signed-out');
     const fetchFn = (async () =>
@@ -136,6 +126,47 @@ describe('errors and refresh', () => {
     const failed = (async () => new Response('{}', { status: 400 })) as typeof fetch;
     await expect(accessToken(old, failed)).rejects.toThrow(/logged out/);
     expect(spotifyAuth(old)).toBe('signed-out');
+  });
+});
+
+describe('scopes and API requests', () => {
+  async function login(scope: string | undefined) {
+    const store = memoryStorage();
+    await beginLogin('http://127.0.0.1/cb', store);
+    const ok = (async () =>
+      new Response(JSON.stringify({ access_token: 'a', refresh_token: 'r', expires_in: 3600, scope }))) as typeof fetch;
+    await completeLogin('c', 'http://127.0.0.1/cb', store, ok);
+    return store;
+  }
+
+  it('asks for another login when scopes are missing', async () => {
+    expect(missingScopes(await login(undefined))).toEqual(SCOPES);
+    expect(missingScopes(await login(SCOPES.join(' ')))).toEqual([]);
+    expect(missingScopes(await login('streaming'))).toContain('user-library-read');
+  });
+
+  it('sends the token and retries one short rate limit', async () => {
+    const store = await login(SCOPES.join(' '));
+    const seen: string[] = [];
+    let calls = 0;
+    const fetchFn = (async (url: string, init: RequestInit) => {
+      seen.push(`${url} ${(init.headers as Record<string, string>).Authorization}`);
+      return calls++ === 0
+        ? new Response('{}', { status: 429, headers: { 'Retry-After': '0.01' } })
+        : new Response('{"ok":true}');
+    }) as unknown as typeof fetch;
+    expect(await spotifyRequest('/me/tracks', {}, store, fetchFn)).toEqual({ ok: true });
+    expect(seen).toEqual([
+      'https://api.spotify.com/v1/me/tracks Bearer a',
+      'https://api.spotify.com/v1/me/tracks Bearer a',
+    ]);
+  });
+
+  it('throws a readable error and does not retry a spent quota', async () => {
+    const store = await login(SCOPES.join(' '));
+    const quota = (async () =>
+      new Response('{"reason":"QUOTA_EXCEEDED"}', { status: 429, headers: { 'Retry-After': '1' } })) as typeof fetch;
+    await expect(spotifyRequest('/x', {}, store, quota)).rejects.toThrow(/quota/);
   });
 });
 

@@ -1,3 +1,6 @@
 node_modules
 dist
 coverage
+# npm run dev:host: the cloned Dungeon Manager and the generated config
+.dm-host/
+.dm-local/
