@@ -2,7 +2,13 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 const { openMenu } = vi.hoisted(() => ({ openMenu: vi.fn() }));
-vi.mock('@dungeon-manager/host', () => ({ openExtensionView: vi.fn(), openMenu, Icon: () => null }));
+vi.mock('@dungeon-manager/host', () => ({
+  openExtensionView: vi.fn(),
+  openMenu,
+  Icon: () => null,
+  beginOAuth: undefined,
+  oauthRedirectUri: undefined,
+}));
 import bard from '../index';
 import { memoryStorage } from '../test/memoryStorage';
 import { createPlayer } from '../player/playerStore';

@@ -2,7 +2,7 @@ import { useState, type MouseEvent, type ReactNode } from 'react';
 import { player, type Player } from '../player/playerStore';
 import { folders as appFolders, inFolder, unfiled, useFolders, type Folder, type Folders } from '../providers/folders';
 import { pinKey, pinnedFirst, pins as appPins, usePins, type Pins } from '../providers/pins';
-import { missingScopes, spotifyAuth, startLogin } from '../providers/spotify';
+import { lastLoginError, missingScopes, spotifyAuth, startLogin } from '../providers/spotify';
 import { LIKED_SONGS, type LibraryApi, type LibraryItem } from '../providers/spotifyLibrary';
 import { showContextMenu } from './contextMenu';
 import { AppIcon, HeartIcon, MusicIcon, PinIcon } from './icons';
@@ -317,9 +317,10 @@ export function Library({
       <section className="bard-hero">
         <h2>One more step</h2>
         <p>Bard needs more permissions to read your library and play music. Log in again to grant them.</p>
-        <button type="button" className="mana-button" onClick={() => void startLogin()}>
+        <button type="button" className="mana-button" onClick={() => void startLogin().catch(() => {})}>
           Log in with Spotify
         </button>
+        {lastLoginError() && <p className="bard-error">{lastLoginError()}</p>}
       </section>
     );
   }
