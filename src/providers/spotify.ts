@@ -111,12 +111,26 @@ export function redirectProblem(uri: string): string {
 
 export const savedClientId = (store: Storage = localStorage): string => read(store).clientId ?? '';
 
-/** The client ID in use: the user's own when set, else the built-in one. */
-export const activeClientId = (store: Storage = localStorage): string =>
-  savedClientId(store).trim() || DEFAULT_CLIENT_ID;
+/** A Spotify client ID is 32 hex characters. */
+export const isClientId = (id: string): boolean => /^[0-9a-f]{32}$/i.test(id.trim());
 
-/** Remembers (or with '' forgets) the user's own client ID. */
-export const setClientId = (id: string, store: Storage = localStorage) => write(store, { clientId: id.trim() });
+/**
+ * The client ID in use: the user's own when it is valid, else the built-in one. A saved value that is no client ID
+ * (typed into an older version of the box, say) is ignored instead of sending Spotify an invalid one.
+ */
+export const activeClientId = (store: Storage = localStorage): string => {
+  const own = savedClientId(store).trim();
+  return isClientId(own) ? own : DEFAULT_CLIENT_ID;
+};
+
+/** Remembers (or with '' forgets) the user's own client ID; throws when it is not a client ID. */
+export function setClientId(id: string, store: Storage = localStorage) {
+  if (id.trim() && !isClientId(id))
+    throw new Error(
+      'That is not a Spotify client ID (32 letters and digits, from your app at developer.spotify.com/dashboard).',
+    );
+  write(store, { clientId: id.trim() });
+}
 
 /** Builds the URL to send the user to, and remembers the verifier for `completeLogin`. */
 export async function beginLogin(redirect: string, store: Storage = localStorage): Promise<string> {

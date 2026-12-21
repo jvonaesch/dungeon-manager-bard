@@ -2,6 +2,7 @@ import { useState } from 'react';
 import {
   activeClientId,
   DEFAULT_CLIENT_ID,
+  isClientId,
   lastLoginError,
   redirectProblem,
   redirectUri,
@@ -28,7 +29,7 @@ function Attribution() {
 /** The Spotify account row: log in (the app's own client ID, or your own as an override), or log out. */
 export function SpotifyLogin() {
   const [, refresh] = useState(0);
-  const [own, setOwn] = useState(savedClientId);
+  const [own, setOwn] = useState(() => (isClientId(savedClientId()) ? savedClientId() : ''));
   const [error, setError] = useState(lastLoginError);
   const uri = redirectUri();
   const problem = redirectProblem(uri);
@@ -59,7 +60,11 @@ export function SpotifyLogin() {
         disabled={!!problem}
         onClick={() => {
           setError('');
-          setClientId(own);
+          try {
+            setClientId(own);
+          } catch (e) {
+            return setError((e as Error).message);
+          }
           startLogin().catch((e: Error) => setError(e.message));
         }}
       >
