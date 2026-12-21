@@ -13,7 +13,7 @@ Bard is an extension for Dungeon Manager that plays music in the app. A **toolba
 
 - **Local files**: _Add audio files…_ in the tab queues the picked files (natural sort, blob URLs). Play, pause, previous, next, seek, volume, repeat (off, all, one).
 - **Playback bar**: opens when a track starts or with the _Show playback bar_ switch; the × hides it (playback continues).
-- **Spotify login**: _Log in with Spotify_ in the tab (`ui/SpotifyLogin.tsx`) sends the browser to Spotify (authorization code flow with PKCE, `providers/spotify.ts`, tested) and finishes the login when the app reloads with `?code=`. The user brings their own client ID from developer.spotify.com and registers the app's address (shown in the tab) as redirect URI. Tokens are kept in `localStorage`. No playback yet; a desktop build without a web address may not be able to receive the redirect.
+- **Spotify login**: see [[#Spotify]].
 
 ## Providers
 
@@ -23,6 +23,17 @@ Bard is an extension for Dungeon Manager that plays music in the app. A **toolba
 | ----------- | ---------- | ----------------------------------------------- |
 | Local files | works      | no account                                      |
 | Spotify     | login only | playback needs the Web Playback SDK and Premium |
+
+## Spotify
+
+_Log in with Spotify_ in the tab (`ui/SpotifyLogin.tsx`, `providers/spotify.ts`) uses the authorization code flow with **PKCE**: no client secret exists or is needed. Bard ships with the client ID of its Spotify app (`DEFAULT_CLIENT_ID`, a public value); under _Use my own Spotify app_ a user can enter their own, which then needs their app's redirect URI registered.
+
+- **Development mode limit.** Until Spotify grants the app extended quota, only the app owner (who needs Spotify Premium) and up to 5 users added on the app's User Management page can log in; everybody else gets a 403 after signing in. The tab says so and the 403 message names the likely causes (not allowlisted, owner without Premium, missing scope, no Premium for playback). Once extended quota is granted, nothing in Bard has to change: every user can use the built-in client ID.
+- **Redirect URI.** The page the app is served from (`redirectUri()`): it must be registered in the Spotify app at developer.spotify.com/dashboard (app settings > Redirect URIs) and be `https://…` or `http://127.0.0.1:PORT/path`. `localhost` is never used (it becomes `127.0.0.1`); any other plain http address, and a desktop build without a web address, cannot log in (the button is disabled with a message). The tab shows the exact URI under _Use my own Spotify app_.
+- **Scopes.** None yet: only the login exists and it calls no Web API endpoint (only the token endpoint of accounts.spotify.com). When playback is built, add the scopes it needs (`streaming` for the Web Playback SDK) and use only endpoints of Spotify's Personal-app OpenAPI spec.
+- **Tokens** are kept in `localStorage`, refreshed a minute before they expire (`accessToken()`); when the refresh fails the user is logged out with the reason.
+- **Errors** (`describeSpotifyError`): 400, 401 (log in again), 403 (above), 429 (`QUOTA_EXCEEDED` stops, otherwise wait the `Retry-After` time; automatic retries are only for the future API calls) and 5xx get a clear message.
+- **Terms.** Spotify content is not cached beyond what is needed and is never used to train or feed an AI model. The tab credits Spotify in text; the official logo asset (Spotify's design guidelines) still has to be added.
 
 ## Host contract
 

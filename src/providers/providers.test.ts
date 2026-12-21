@@ -1,6 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { titleOfFile, tracksFromFiles } from './local';
-import { beginLogin, challengeOf, completeLogin, spotifyAuth, spotifyLogout } from './spotify';
+import {
+  accessToken,
+  activeClientId,
+  beginLogin,
+  challengeOf,
+  completeLogin,
+  DEFAULT_CLIENT_ID,
+  describeSpotifyError,
+  redirectProblem,
+  redirectUri,
+  setClientId,
+  spotifyAuth,
+  spotifyLogout,
+} from './spotify';
 import { PROVIDERS } from '.';
 
 function memoryStorage(): Storage {
@@ -36,13 +49,14 @@ describe('spotify login', () => {
 
   it('builds the URL, exchanges the code and signs out', async () => {
     const store = memoryStorage();
-    const url = new URL(await beginLogin('cid', 'http://localhost/cb', store));
-    expect(url.searchParams.get('client_id')).toBe('cid');
+    const url = new URL(await beginLogin('http://127.0.0.1/cb', store));
+    expect(url.searchParams.get('client_id')).toBe(DEFAULT_CLIENT_ID);
+    expect(url.searchParams.has('scope')).toBe(false);
     expect(url.searchParams.get('code_challenge_method')).toBe('S256');
     expect(spotifyAuth(store)).toBe('signed-out');
     const fetchFn = (async () =>
       new Response(JSON.stringify({ access_token: 'a', refresh_token: 'r', expires_in: 3600 }))) as typeof fetch;
-    await completeLogin('code', 'http://localhost/cb', store, fetchFn);
+    await completeLogin('code', 'http://127.0.0.1/cb', store, fetchFn);
     expect(spotifyAuth(store)).toBe('signed-in');
     spotifyLogout(store);
     expect(spotifyAuth(store)).toBe('signed-out');
@@ -50,6 +64,69 @@ describe('spotify login', () => {
 
   it('refuses a code without a started login', async () => {
     await expect(completeLogin('c', 'x', memoryStorage())).rejects.toThrow('No login');
+  });
+});
+
+describe('client ID', () => {
+  it('uses the built-in one unless the user sets their own', async () => {
+    const store = memoryStorage();
+    expect(activeClientId(store)).toBe(DEFAULT_CLIENT_ID);
+    setClientId('  mine ', store);
+    expect(activeClientId(store)).toBe('mine');
+    expect(new URL(await beginLogin('http://127.0.0.1/cb', store)).searchParams.get('client_id')).toBe('mine');
+    setClientId('', store);
+    expect(activeClientId(store)).toBe(DEFAULT_CLIENT_ID);
+  });
+});
+
+describe('redirect URI', () => {
+  const loc = (origin: string, hostname: string) => ({ origin, hostname, pathname: '/app/' });
+  it('never uses localhost', () => {
+    expect(redirectUri(loc('http://localhost:5173', 'localhost'))).toBe('http://127.0.0.1:5173/app/');
+    expect(redirectUri(loc('https://dm.example', 'dm.example'))).toBe('https://dm.example/app/');
+  });
+  it('accepts only https and loopback', () => {
+    expect(redirectProblem('https://dm.example/')).toBe('');
+    expect(redirectProblem('http://127.0.0.1:5173/')).toBe('');
+    expect(redirectProblem('http://dm.example/')).not.toBe('');
+  });
+});
+
+describe('errors and refresh', () => {
+  it('explains 403, 429 and 401', () => {
+    expect(describeSpotifyError(403)).toMatch(/development mode.*5 allowlisted users.*Premium/s);
+    expect(describeSpotifyError(429, { reason: 'QUOTA_EXCEEDED' })).toMatch(/quota/);
+    expect(describeSpotifyError(429, {}, '7')).toMatch(/in 7 seconds/);
+    expect(describeSpotifyError(401)).toMatch(/Log in again/);
+    expect(describeSpotifyError(503)).toMatch(/trouble/);
+  });
+
+  async function signedIn(expiresAt: number) {
+    const store = memoryStorage();
+    await beginLogin('http://127.0.0.1/cb', store);
+    const ok = (async () =>
+      new Response(JSON.stringify({ access_token: 'a1', refresh_token: 'r1', expires_in: 3600 }))) as typeof fetch;
+    await completeLogin('c', 'http://127.0.0.1/cb', store, ok);
+    const saved = JSON.parse(store.getItem('bard.spotify')!);
+    store.setItem('bard.spotify', JSON.stringify({ ...saved, expiresAt }));
+    return store;
+  }
+
+  it('returns a fresh token as it is and refreshes an expiring one', async () => {
+    const fresh = await signedIn(Date.now() + 3_600_000);
+    expect(await accessToken(fresh, (() => Promise.reject(new Error('no call'))) as typeof fetch)).toBe('a1');
+    const old = await signedIn(Date.now() + 1000);
+    const refreshed = (async () =>
+      new Response(JSON.stringify({ access_token: 'a2', expires_in: 3600 }))) as typeof fetch;
+    expect(await accessToken(old, refreshed)).toBe('a2');
+    expect(spotifyAuth(old)).toBe('signed-in');
+  });
+
+  it('logs out with a message when the refresh fails', async () => {
+    const old = await signedIn(Date.now() + 1000);
+    const failed = (async () => new Response('{}', { status: 400 })) as typeof fetch;
+    await expect(accessToken(old, failed)).rejects.toThrow(/logged out/);
+    expect(spotifyAuth(old)).toBe('signed-out');
   });
 });
 

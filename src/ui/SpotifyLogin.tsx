@@ -1,11 +1,38 @@
 import { useState } from 'react';
-import { redirectUri, savedClientId, spotifyAuth, spotifyLogout, startLogin } from '../providers/spotify';
+import {
+  activeClientId,
+  DEFAULT_CLIENT_ID,
+  lastLoginError,
+  redirectProblem,
+  redirectUri,
+  savedClientId,
+  setClientId,
+  spotifyAuth,
+  spotifyLogout,
+  startLogin,
+} from '../providers/spotify';
 
-/** The Spotify account row: log in with the client ID of the user's own Spotify app, or log out. */
+/** Spotify's own words for credit, shown wherever Spotify is used (the official logo asset still has to be added). */
+function Attribution() {
+  return (
+    <p className="bard-note">
+      Music service by{' '}
+      <a href="https://www.spotify.com" target="_blank" rel="noreferrer">
+        Spotify
+      </a>
+      . Spotify is a trademark of Spotify AB.
+    </p>
+  );
+}
+
+/** The Spotify account row: log in (the app's own client ID, or your own as an override), or log out. */
 export function SpotifyLogin() {
   const [, refresh] = useState(0);
-  const [clientId, setClientId] = useState(savedClientId);
-  const [error, setError] = useState('');
+  const [own, setOwn] = useState(savedClientId);
+  const [error, setError] = useState(lastLoginError);
+  const uri = redirectUri();
+  const problem = redirectProblem(uri);
+
   if (spotifyAuth() === 'signed-in') {
     return (
       <div className="bard-account">
@@ -20,32 +47,48 @@ export function SpotifyLogin() {
         >
           Log out
         </button>
+        <Attribution />
       </div>
     );
   }
   return (
-    <form
-      className="bard-account"
-      onSubmit={(e) => {
-        e.preventDefault();
-        setError('');
-        startLogin(clientId).catch((err: Error) => setError(err.message));
-      }}
-    >
-      <input
-        className="text-input"
-        aria-label="Spotify client ID"
-        placeholder="Spotify client ID"
-        value={clientId}
-        onChange={(e) => setClientId(e.target.value)}
-      />
-      <button type="submit" className="mana-button" disabled={!clientId.trim()}>
+    <div className="bard-account">
+      <button
+        type="button"
+        className="mana-button"
+        disabled={!!problem}
+        onClick={() => {
+          setError('');
+          setClientId(own);
+          startLogin().catch((e: Error) => setError(e.message));
+        }}
+      >
         Log in with Spotify
       </button>
-      <p className="bard-note">
-        Create an app at developer.spotify.com and add <code>{redirectUri()}</code> as its redirect URI.
-      </p>
+      {problem && <p className="bard-error">{problem}</p>}
       {error && <p className="bard-error">{error}</p>}
-    </form>
+      <p className="bard-note">
+        Until Spotify has approved this app for everyone, only its owner and a few invited users can log in; others see
+        an error after signing in.
+      </p>
+      <details className="bard-note">
+        <summary>Use my own Spotify app</summary>
+        <input
+          className="text-input"
+          aria-label="Spotify client ID"
+          placeholder={DEFAULT_CLIENT_ID}
+          value={own}
+          onChange={(e) => setOwn(e.target.value)}
+        />
+        <p>
+          Client ID in use: <code>{own.trim() || activeClientId()}</code>. In your app at{' '}
+          <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noreferrer">
+            developer.spotify.com/dashboard
+          </a>
+          , add this redirect URI: <code>{uri}</code>
+        </p>
+      </details>
+      <Attribution />
+    </div>
   );
 }
