@@ -13,18 +13,16 @@ Bard is an extension for Dungeon Manager that plays music in the app. A **toolba
 
 - **Local files**: _Add audio files…_ in the tab queues the picked files (natural sort, blob URLs). Play, pause, previous, next, seek, volume, repeat (off, all, one).
 - **Playback bar**: opens when a track starts or with the _Show playback bar_ switch; the × hides it (playback continues).
-- **Spotify login**: authorization code flow with PKCE (`providers/spotify.ts`, tested). The user brings their own client ID from developer.spotify.com. Tokens are kept in `localStorage`. There is no login button yet and no playback.
+- **Spotify login**: _Log in with Spotify_ in the tab (`ui/SpotifyLogin.tsx`) sends the browser to Spotify (authorization code flow with PKCE, `providers/spotify.ts`, tested) and finishes the login when the app reloads with `?code=`. The user brings their own client ID from developer.spotify.com and registers the app's address (shown in the tab) as redirect URI. Tokens are kept in `localStorage`. No playback yet; a desktop build without a web address may not be able to receive the redirect.
 
 ## Providers
 
 `MusicProvider` (`player/types.ts`) is the interface; the tab lists `PROVIDERS` (`providers/index.ts`).
 
-| Provider    | State            | Notes                                                                                                                                                                                          |
-| ----------- | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Local files | works            | no account                                                                                                                                                                                     |
-| Spotify     | login logic only | playback needs the Web Playback SDK and Premium                                                                                                                                                |
-| Deezer      | stub             | public API gives 30 s previews; new app registrations may no longer be possible                                                                                                                |
-| YouTube     | stub             | Google OAuth for search and playlists, IFrame Player API for playback (the player must stay visible, so the bar needs a small video view); YouTube Music or Premium has no separate public API |
+| Provider    | State      | Notes                                           |
+| ----------- | ---------- | ----------------------------------------------- |
+| Local files | works      | no account                                      |
+| Spotify     | login only | playback needs the Web Playback SDK and Premium |
 
 ## Host contract
 
@@ -47,4 +45,4 @@ From the host API Bard uses `openExtensionView` (`src/host.d.ts`).
 
 ## Not built yet
 
-Spotify login button and playback, Deezer, YouTube, folder import, saved playlists, persistence of the queue, media session (system media keys).
+Spotify playback, Deezer and YouTube (left out for now: Deezer may no longer register apps, YouTube needs Google sign-in and the IFrame Player API), folder import, saved playlists, persistence of the queue, media session (system media keys).

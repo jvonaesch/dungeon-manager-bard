@@ -14,7 +14,7 @@ const bundle = {
   id: 'bard',
   name: 'Bard',
   version,
-  description: 'Listen to music in the app: local files, Spotify and Deezer, with a playback bar across the window.',
+  description: 'Listen to music in the app: local files and Spotify login, with a playback bar across the window.',
   homepage: 'https://github.com/jvonaesch/dungeon-manager-bard',
   script: readFileSync(join(root, 'dist/extension.js'), 'utf8'),
   styles: readFileSync(join(root, 'src/styles.css'), 'utf8'),

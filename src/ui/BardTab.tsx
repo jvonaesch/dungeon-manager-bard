@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import { player, usePlayer, type Player } from '../player/playerStore';
-import { PROVIDERS } from '../providers';
 import { tracksFromFiles } from '../providers/local';
+import { SpotifyLogin } from './SpotifyLogin';
 import { formatTime } from './format';
 
 /** The Bard tab: pick local files, see the queue and the providers, switch the playback bar on. */
@@ -26,7 +26,7 @@ export function BardTab({ p = player }: { p?: Player }) {
             e.target.value = '';
           }}
         />
-        <button type="button" onClick={() => input.current?.click()}>
+        <button type="button" className="secondary-button" onClick={() => input.current?.click()}>
           Add audio files…
         </button>{' '}
         <label>
@@ -57,20 +57,8 @@ export function BardTab({ p = player }: { p?: Player }) {
         </ol>
       </section>
       <section>
-        <h3>Accounts</h3>
-        <ul>
-          {PROVIDERS.map((pr) => (
-            <li key={pr.id}>
-              <strong>{pr.name}</strong>
-              {pr.auth() === 'none'
-                ? ' · no account needed'
-                : pr.auth() === 'signed-in'
-                  ? ' · signed in'
-                  : ' · signed out'}
-              {pr.note && <div className="bard-note">{pr.note}</div>}
-            </li>
-          ))}
-        </ul>
+        <h3>Spotify</h3>
+        <SpotifyLogin />
       </section>
     </div>
   );

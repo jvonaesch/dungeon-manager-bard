@@ -2,7 +2,7 @@ import type { MusicProvider, ProviderAuth } from '../player/types';
 
 /**
  * Spotify login (authorization code flow with PKCE, so no client secret is needed: the user registers an app at
- * developer.spotify.com and pastes its client ID). Only the login is built; playback needs the Web Playback SDK
+ * developer.spotify.com and pastes its client ID). Only the login is built (the tab has the button); playback needs the Web Playback SDK
  * (Spotify Premium) and comes later. See DOCS.md#Providers
  */
 const AUTHORIZE = 'https://accounts.spotify.com/authorize';
@@ -97,6 +97,39 @@ export async function completeLogin(
   });
 }
 
+/** The redirect URI to register in the Spotify app: the page the app is served from. */
+export function redirectUri(loc: Pick<Location, 'origin' | 'pathname'> = location): string {
+  return `${loc.origin}${loc.pathname}`;
+}
+
+export function savedClientId(store: Storage = localStorage): string {
+  return read(store).clientId ?? '';
+}
+
+/** Sends the browser to Spotify's login page (the app reloads on return, see `finishLoginFromUrl`). */
+export async function startLogin(clientId: string, store: Storage = localStorage): Promise<void> {
+  location.assign(await beginLogin(clientId.trim(), redirectUri(), store));
+}
+
+/**
+ * Call once at start-up: when the page was opened by Spotify's redirect (`?code=…`) and a login is in progress, it
+ * finishes the login and removes the code from the address. Returns whether a login was completed.
+ */
+export async function finishLoginFromUrl(store: Storage = localStorage): Promise<boolean> {
+  const url = new URL(location.href);
+  const code = url.searchParams.get('code');
+  if (!code || !read(store).verifier) return false;
+  url.searchParams.delete('code');
+  url.searchParams.delete('state');
+  history.replaceState(null, '', url);
+  try {
+    await completeLogin(code, redirectUri(), store);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function spotifyAuth(store: Storage = localStorage): ProviderAuth {
   const { accessToken, refreshToken } = read(store);
   return accessToken || refreshToken ? 'signed-in' : 'signed-out';
@@ -111,5 +144,5 @@ export const spotifyProvider: MusicProvider = {
   name: 'Spotify',
   auth: () => spotifyAuth(),
   playable: false,
-  note: 'Login works; playback (Web Playback SDK, Premium) is not built yet.',
+  note: 'Playback (Web Playback SDK, Premium) is not built yet.',
 };

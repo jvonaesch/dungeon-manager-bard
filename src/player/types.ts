@@ -14,7 +14,7 @@ export interface Track {
 export type ProviderAuth = 'none' | 'signed-out' | 'signed-in';
 
 /**
- * A source of music. Local files, Spotify and Deezer implement it; the player and the UI only know this interface.
+ * A source of music. Local files and Spotify implement it; the player and the UI only know this interface.
  */
 export interface MusicProvider {
   id: string;

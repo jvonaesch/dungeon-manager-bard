@@ -46,9 +46,9 @@ describe('Bard UI', () => {
     expect(screen.queryByRole('region', { name: 'Playback bar' })).toBeNull();
   });
 
-  it('lists the providers', () => {
+  it('offers the Spotify login', () => {
     render(<BardTab p={createPlayer(backend)} />);
-    for (const n of ['Local files', 'Spotify', 'Deezer', 'YouTube'])
-      expect(screen.getAllByText(n).length).toBeGreaterThan(0);
+    expect(screen.getByRole('button', { name: 'Log in with Spotify' })).toBeDisabled();
+    expect(screen.queryByText('Deezer')).toBeNull();
   });
 });
