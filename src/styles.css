@@ -666,3 +666,53 @@
 .bard-bar__volume {
   width: 7rem;
 }
+
+/* ---- Phones (same breakpoint as the app's phone layout, below 700 px) ---- */
+@media (width < 700px) {
+  /* The bar gets two rows: the track with prev / play / next / queue on top, the position across the full width below.
+     The repeat and stop buttons and the volume (the device's buttons do that) are left out to leave room for the title. */
+  .bard-bar {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      'track controls side'
+      'seek seek seek';
+    gap: 6px 10px;
+    padding: 10px 14px 8px;
+  }
+  .bard-bar__center {
+    display: contents;
+  }
+  .bard-bar__track {
+    grid-area: track;
+    gap: 10px;
+  }
+  .bard-bar__controls {
+    grid-area: controls;
+    gap: 4px;
+  }
+  .bard-bar__seek {
+    grid-area: seek;
+    max-width: none;
+  }
+  .bard-bar__side {
+    grid-area: side;
+  }
+  .bard-bar__volume,
+  .bard-bar__controls > :first-child,
+  .bard-bar__controls > :last-child {
+    display: none;
+  }
+
+  /* Tracks: a narrow number column, so the titles keep the room. */
+  .bard-row__main {
+    grid-template-columns: 22px minmax(0, 1fr) 40px;
+    gap: 10px;
+    padding: 6px 8px;
+  }
+  .bard-row--album .bard-row__main {
+    grid-template-columns: 22px minmax(0, 3fr) minmax(0, 2fr) 40px;
+  }
+  .bard-row__num {
+    font-size: 0.8em;
+  }
+}
