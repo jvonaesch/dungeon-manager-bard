@@ -1,5 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('@dungeon-manager/host', () => ({ openExtensionView: vi.fn() }));
 import bard from '../index';
 import { createPlayer } from '../player/playerStore';
 import { BardTab } from './BardTab';
@@ -25,6 +27,8 @@ describe('Bard UI', () => {
     expect(bard.toolbarItems?.[0].label).toBe('Music');
     expect(bard.views?.[0].id).toBe('bard.music');
     expect(bard.shell?.[0].placement).toBe('bottom');
+    expect(bard.toolbarItems?.[0].view).toBe('bard.music');
+    expect(bard.commands?.every((c) => c.id.startsWith('bard.'))).toBe(true);
   });
 
   it('shows the bar only after it is activated from the tab', () => {

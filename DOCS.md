@@ -5,7 +5,7 @@ status: experimental
 
 # Bard
 
-Code: `src/` (`index.ts`, `contract.ts`, `player/`, `providers/`, `ui/`, `commands.ts`) · Status: experimental, first slice
+Code: `src/` (`index.ts`, `contract.ts`, `player/`, `providers/`, `ui/`, `commands.ts`) · Status: experimental
 
 Bard is an extension for Dungeon Manager that plays music in the app. A **toolbar icon** opens the **Music tab**; from there the user switches on the **playback bar**, which sits at the bottom of the whole window (not inside the tab) and keeps playing while other tabs are used.
 
@@ -28,17 +28,18 @@ Bard is an extension for Dungeon Manager that plays music in the app. A **toolba
 
 ## Host contract
 
-The host's `Extension` type has no UI slots yet, so `src/contract.ts` defines the ones Bard needs as optional extra fields. The core app has to read them (a host API addition, no version bump):
+Dungeon Manager (since the extension UI slots, see its `docs/concepts/Extension UI.md`) reads these optional fields of `Extension`; `src/contract.ts` mirrors them:
 
-- `toolbarItems: { id, label, icon, onClick }[]`: buttons in the toolbar.
-- `views: { id, title, icon?, component }[]`: components the host can open as a tab without a file. The toolbar `onClick` has to open `bard.music` (TODO in `index.ts`, needs a host function such as `openView(id)`).
-- `shell: { id, placement: 'bottom', component }[]`: components rendered once in the app shell, below the canvas and sidebar.
+- `toolbarItems`: Bard's Music button, with `view: 'bard.music'` so it opens the tab.
+- `views`: the Music tab (`BardTab`).
+- `shell`: the playback bar, once at the bottom of the whole window.
+- `commands`: the palette commands below.
 
-Until then an imported Bard loads and does nothing visible.
+From the host API Bard uses `openExtensionView` (`src/host.d.ts`).
 
 ## Command palette
 
-TODO: another thread is building the Ctrl+P palette and `registerCommand` in the core app. `src/commands.ts` lists the planned commands (open tab, toggle bar, play/pause, next, previous). Wire them up when that API exists; nothing is registered now.
+`src/commands.ts`, registered by the host with the extension (ids start with `bard.`) and removed with it: _Bard: Open music tab_, _Toggle playback bar_, _Play / pause_, _Next track_, _Previous track_ (the last three only while something is queued). They show in Ctrl+P.
 
 ## Develop
 
@@ -46,4 +47,4 @@ TODO: another thread is building the Ctrl+P palette and `registerCommand` in the
 
 ## Not built yet
 
-Host slots (above), Spotify login button and playback, Deezer, YouTube, folder import, saved playlists, persistence of the queue, media session (system media keys), command palette.
+Spotify login button and playback, Deezer, YouTube, folder import, saved playlists, persistence of the queue, media session (system media keys).

@@ -7,4 +7,4 @@ npm install
 npm run lint && npm run format:check && npm run typecheck && npm test && npm run build
 ```
 
-`dist/bard-<version>.dmext` is imported in Dungeon Manager under Settings > App > Extensions. Note: the toolbar icon, tab and bar only show once the app supports the UI slots described in DOCS.md.
+`dist/bard-<version>.dmext` is imported in Dungeon Manager under Settings > App > Extensions. Needs a Dungeon Manager version with the extension UI slots and the command palette. It is a first-party extension: Settings > Extensions lists it and downloads it from the releases.
