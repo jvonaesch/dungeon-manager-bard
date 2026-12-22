@@ -65,6 +65,15 @@ describe('player', () => {
     expect(p.getState().volume).toBe(1);
   });
 
+  it('clears an error once the music keeps progressing', async () => {
+    const f = fake();
+    const p = createPlayer(() => f.backend, memoryStorage());
+    await p.playQueue([t(1)]);
+    f.emit({ type: 'error', message: 'The Spotify login expired. Log in again.' });
+    f.emit({ type: 'time', position: 21, duration: 166 });
+    expect(p.getState()).toMatchObject({ playing: true, error: undefined, position: 21 });
+  });
+
   it('reports backend errors', async () => {
     const f = fake();
     const p = createPlayer(() => f.backend, memoryStorage());

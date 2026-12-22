@@ -81,8 +81,14 @@ export function createPlayer(
       backend.setVolume(state.volume);
       backend.on((e) => {
         if (provider !== active) return;
-        if (e.type === 'time') set({ position: e.position, duration: e.duration });
-        else if (e.type === 'error') set({ playing: false, error: e.message });
+        if (e.type === 'time') {
+          // Sound that is progressing proves an earlier error (e.g. Spotify's token refresh hiccup) did not stop it.
+          set({
+            position: e.position,
+            duration: e.duration,
+            ...(state.error ? { error: undefined, playing: true } : {}),
+          });
+        } else if (e.type === 'error') set({ playing: false, error: e.message });
         else player.next(true);
       });
     }
