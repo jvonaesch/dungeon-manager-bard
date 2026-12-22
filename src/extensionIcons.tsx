@@ -29,8 +29,8 @@ export const BARD_ICONS: Record<string, ReactNode> = {
   ),
   // The last row of the list and the bar of the plus are one line.
   'queue-add': <path d="M4 6.5h11M4 12h7M4 17h16.5M17 13.5v7" />,
-  // A plus on the first row of the list: the song goes to the top.
-  'queue-next': <path d="M4 6.5h7.5M4 12h11M4 17.5h11M17.5 3.5v6M14.5 6.5h6" />,
+  // Add to queue turned upside down: the plus is on the first row, the song goes to the top.
+  'queue-next': <path d="M4 17.5h11M4 12h7M4 7h16.5M17 3.5v7" />,
   pin: <path d="M9 3.5h6l-1 5.5 3 3.25v1.75H7v-1.75L10 9zM12 14v7" />,
   unpin: <path d="M9 3.5h6l-1 5.5 3 3.25v1.75H7v-1.75L10 9zM12 14v7M4.5 4.5l15 15" />,
   'tiles-big': (
