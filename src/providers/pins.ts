@@ -18,7 +18,7 @@ function read(store: Pick<Storage, 'getItem'>): string[] {
   }
 }
 
-export function createPins(store: Pick<Storage, 'getItem' | 'setItem'> = localStorage) {
+export function createPins(store: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> = localStorage) {
   let keys = read(store);
   const listeners = new Set<() => void>();
   return {
@@ -33,6 +33,16 @@ export function createPins(store: Pick<Storage, 'getItem' | 'setItem'> = localSt
         store.setItem(KEY, JSON.stringify(keys));
       } catch {
         // The pins then last for this session only.
+      }
+      listeners.forEach((l) => l());
+    },
+    /** Forgets all pins (they refer to items of the Spotify account; used when the account is disconnected). */
+    clear() {
+      keys = [];
+      try {
+        store.removeItem(KEY);
+      } catch {
+        // Nothing more to do.
       }
       listeners.forEach((l) => l());
     },

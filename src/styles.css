@@ -1108,3 +1108,24 @@
   line-height: 1;
   vertical-align: 0.1em;
 }
+
+/* The terms of use and privacy notice shown before the first Spotify login. */
+.bard-legal {
+  max-height: 16rem;
+  overflow-y: auto;
+  margin-top: 6px;
+  padding: 0 10px 6px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  font-size: 0.85rem;
+}
+.bard-legal h4 {
+  margin: 10px 0 4px;
+}
+.bard-legal ul {
+  margin: 0;
+  padding-left: 1.2em;
+}
+.bard-legal li + li {
+  margin-top: 4px;
+}

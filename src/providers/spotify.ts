@@ -1,4 +1,6 @@
 import { beginOAuth, oauthRedirectUri } from '@dungeon-manager/host';
+import { sdkPlayerAvailable } from '../player/spotifyMode';
+import { hasConsented } from './consent';
 import type { MusicProvider, ProviderAuth } from '../player/types';
 
 /**
@@ -16,20 +18,25 @@ export const DEFAULT_CLIENT_ID = '32a0d54868e44981b503aaef2ba9045a';
 const AUTHORIZE = 'https://accounts.spotify.com/authorize';
 const TOKEN = 'https://accounts.spotify.com/api/token';
 /**
- * Only what the app needs: `streaming`, `user-read-email` and `user-read-private` for the Web Playback SDK,
- * `user-read-playback-state` and `user-modify-playback-state` for controlling a Spotify device, and the
- * library scopes (saved songs, albums, playlists). A login made with fewer scopes has to be repeated (`missingScopes`).
+ * Least privilege (Spotify's scopes page): only what Bard calls.
+ * - `user-library-read`: saved songs and albums; `playlist-read-private`: the user's playlists and their items.
+ * - `user-modify-playback-state`: start, pause, seek, volume (both playback modes).
+ * - `user-read-playback-state`: devices and the player state (remote control only).
+ * - `streaming`: the Web Playback SDK (browser build only).
+ * Not asked for: `user-read-email` / `user-read-private` (Personal apps never receive that data),
+ * `playlist-read-collaborative` (no Web API endpoint requires it).
  */
-export const SCOPES = [
-  'streaming',
-  'user-read-playback-state',
-  'user-modify-playback-state',
-  'user-read-email',
-  'user-read-private',
-  'user-library-read',
-  'playlist-read-private',
-  'playlist-read-collaborative',
-];
+export function scopesFor(sdk: boolean): string[] {
+  return [
+    'user-library-read',
+    'playlist-read-private',
+    'user-modify-playback-state',
+    ...(sdk ? ['streaming'] : ['user-read-playback-state']),
+  ];
+}
+
+/** The scopes of this build's playback mode. */
+export const neededScopes = (): string[] => scopesFor(sdkPlayerAvailable());
 
 const KEY = 'bard.spotify';
 
@@ -59,6 +66,8 @@ interface Stored {
   expiresAt?: number;
   /** The scopes Spotify granted, space separated. */
   scope?: string;
+  /** After a quota error (429 `QUOTA_EXCEEDED`): no requests before this time (ms since 1970). */
+  quotaUntil?: number;
 }
 
 function read(store: Storage): Stored {
@@ -84,9 +93,15 @@ export async function challengeOf(verifier: string): Promise<string> {
   return base64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
 }
 
+/** The `reason` of an error body: Spotify sends `{ "error": { "status": 429, "message": …, "reason": "QUOTA_EXCEEDED" } }`. */
+export function reasonOf(body: unknown): string {
+  const r = (body as { error?: { reason?: unknown } })?.error?.reason ?? (body as { reason?: unknown })?.reason;
+  return typeof r === 'string' ? r : '';
+}
+
 /** A readable message for a failed Spotify request (token endpoint or Web API). */
 export function describeSpotifyError(status: number, body?: unknown, retryAfter?: string | null): string {
-  const reason = typeof (body as { reason?: unknown })?.reason === 'string' ? (body as { reason: string }).reason : '';
+  const reason = reasonOf(body);
   const detail =
     (body as { error_description?: unknown })?.error_description ??
     (body as { error?: { message?: unknown } })?.error?.message;
@@ -104,7 +119,7 @@ export function describeSpotifyError(status: number, body?: unknown, retryAfter?
       );
     case 429:
       return reason === 'QUOTA_EXCEEDED'
-        ? 'The Spotify app has used up its request quota. Try again later.'
+        ? 'This feature is temporarily unavailable: the Spotify app has used up its request quota. Try again later.'
         : `Spotify is rate limiting this app. Try again${retryAfter ? ` in ${retryAfter} seconds` : ' in a moment'}.`;
     case 404:
       return reason === 'NO_ACTIVE_DEVICE'
@@ -117,6 +132,19 @@ export function describeSpotifyError(status: number, body?: unknown, retryAfter?
   }
 }
 
+/** A failed Spotify request: the readable message plus what the caller may need to react (status, `reason`, `Retry-After`). */
+export class SpotifyError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly reason: string,
+    /** Seconds from `Retry-After`, or null when absent or not a number. */
+    readonly retryAfter: number | null,
+  ) {
+    super(message);
+  }
+}
+
 async function failure(res: Response): Promise<Error> {
   let body: unknown;
   try {
@@ -124,7 +152,13 @@ async function failure(res: Response): Promise<Error> {
   } catch {
     body = undefined;
   }
-  return new Error(describeSpotifyError(res.status, body, res.headers.get('Retry-After')));
+  const retryAfter = Number(res.headers.get('Retry-After') ?? NaN);
+  return new SpotifyError(
+    describeSpotifyError(res.status, body, res.headers.get('Retry-After')),
+    res.status,
+    reasonOf(body),
+    Number.isFinite(retryAfter) && retryAfter >= 0 ? retryAfter : null,
+  );
 }
 
 /**
@@ -194,7 +228,7 @@ export async function beginLogin(redirect: string, store: Storage = localStorage
     code_challenge: await challengeOf(verifier),
     state,
   });
-  if (SCOPES.length) params.set('scope', SCOPES.join(' '));
+  params.set('scope', neededScopes().join(' '));
   return `${AUTHORIZE}?${params}`;
 }
 
@@ -313,6 +347,7 @@ export const lastLoginError = () => loginError;
 export async function startLogin(store: Storage = localStorage): Promise<void> {
   loginError = '';
   try {
+    if (!hasConsented(store)) throw new Error('Read and accept the terms and the privacy notice first.');
     const session = typeof beginOAuth === 'function' ? await beginOAuth((uri) => beginLogin(uri, store)) : null;
     if (session) {
       await acceptAnswer(await session.result, session.redirectUri, store);
@@ -370,10 +405,25 @@ export function spotifyLogout(store: Storage = localStorage) {
 /** The scopes Bard needs that the saved login lacks (all of them for a login made before Bard asked for any). */
 export function missingScopes(store: Storage = localStorage): string[] {
   const granted = new Set((read(store).scope ?? '').split(/\s+/));
-  return SCOPES.filter((s) => !granted.has(s));
+  return neededScopes().filter((s) => !granted.has(s));
 }
 
 const API = 'https://api.spotify.com/v1';
+/** Rate limit (429 without a reason): at most this many retries, waiting at most this many seconds each time. */
+const MAX_RETRIES = 3;
+const MAX_WAIT_S = 60;
+/** Without a `Retry-After`, a quota error blocks requests for an hour. */
+const QUOTA_DEFAULT_S = 3600;
+
+function quotaBlocked(until: number): SpotifyError {
+  const at = new Date(until).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  return new SpotifyError(
+    `This feature is temporarily unavailable: the Spotify app has used up its request quota. Try again after ${at}.`,
+    429,
+    'QUOTA_EXCEEDED',
+    Math.ceil((until - Date.now()) / 1000),
+  );
+}
 
 /**
  * A Web API request with the user's token. A 429 with a short `Retry-After` is retried once; any other failure throws
@@ -385,6 +435,9 @@ export async function spotifyRequest<T>(
   store: Storage = localStorage,
   fetchFn: typeof fetch = fetch,
 ): Promise<T> {
+  // After a quota error nothing is sent until the time in `Retry-After` has passed (the endpoint groups are not public).
+  const blocked = read(store).quotaUntil ?? 0;
+  if (Date.now() < blocked) throw quotaBlocked(blocked);
   for (let attempt = 0; ; attempt++) {
     const token = await accessToken(store, fetchFn);
     if (!token) throw new Error('You are not logged in to Spotify.');
@@ -397,20 +450,17 @@ export async function spotifyRequest<T>(
       body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
     });
     if (res.ok) return (res.status === 204 ? undefined : await res.json()) as T;
-    const wait = Number(res.headers.get('Retry-After'));
-    if (res.status === 429 && attempt === 0 && wait > 0 && wait <= 5) {
-      const quota = (
-        (await res
-          .clone()
-          .json()
-          .catch(() => undefined)) as { reason?: string } | undefined
-      )?.reason;
-      if (quota !== 'QUOTA_EXCEEDED') {
-        await new Promise((r) => setTimeout(r, wait * 1000));
-        continue;
-      }
+    const error = await failure(res);
+    if (!(error instanceof SpotifyError) || error.status !== 429) throw error;
+    if (error.reason === 'QUOTA_EXCEEDED') {
+      // Quota: retrying will not help. Block further requests and let the caller show the message.
+      write(store, { quotaUntil: Date.now() + (error.retryAfter ?? QUOTA_DEFAULT_S) * 1000 });
+      throw error;
     }
-    throw await failure(res);
+    // Rate limit: wait `Retry-After` (1 second when missing), a few times at most; a very long wait counts as failed.
+    const wait = error.retryAfter ?? 1;
+    if (attempt >= MAX_RETRIES || wait > MAX_WAIT_S) throw error;
+    await new Promise((r) => setTimeout(r, wait * 1000));
   }
 }
 

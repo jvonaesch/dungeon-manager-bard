@@ -1,4 +1,7 @@
 import { useState } from 'react';
+import { hasConsented, setConsent } from '../providers/consent';
+import { disconnectSpotify } from '../providers/disconnect';
+import { Legal } from './Legal';
 import {
   activeClientId,
   DEFAULT_CLIENT_ID,
@@ -10,7 +13,6 @@ import {
   savedClientId,
   setClientId,
   spotifyAuth,
-  spotifyLogout,
   startLogin,
 } from '../providers/spotify';
 import { useSpotifyAuth } from './useAuth';
@@ -37,6 +39,7 @@ export function SpotifyLogin({ onChange }: { onChange?: () => void }) {
   useSpotifyAuth();
   const [own, setOwn] = useState(() => (isClientId(savedClientId()) ? savedClientId() : ''));
   const [error, setError] = useState(lastLoginError);
+  const [agreed, setAgreed] = useState(() => hasConsented());
   const uri = plannedRedirectUri();
   const problem = redirectProblem(uri);
 
@@ -60,23 +63,46 @@ export function SpotifyLogin({ onChange }: { onChange?: () => void }) {
           type="button"
           className="secondary-button"
           onClick={() => {
-            spotifyLogout();
+            disconnectSpotify();
             onChange?.();
             refresh((n) => n + 1);
           }}
         >
           Log out
         </button>
+        <p className="bard-note">
+          Logging out deletes everything Bard kept from your Spotify account (login, playback device, pins, folder
+          contents). You can also remove Bard&apos;s access at{' '}
+          <a href="https://www.spotify.com/account/apps/" target="_blank" rel="noreferrer">
+            spotify.com/account/apps
+          </a>
+          .
+        </p>
         <Attribution />
       </div>
     );
   }
   return (
     <div className="bard-account">
+      <details className="bard-note">
+        <summary>Terms of use and privacy notice</summary>
+        <Legal />
+      </details>
+      <label className="bard-setting">
+        <input
+          type="checkbox"
+          checked={agreed}
+          onChange={(e) => {
+            setAgreed(e.target.checked);
+            setConsent(e.target.checked);
+          }}
+        />
+        <span>I have read and accept the terms of use and the privacy notice</span>
+      </label>
       <button
         type="button"
         className="mana-button"
-        disabled={!!problem}
+        disabled={!!problem || !agreed}
         onClick={() => {
           setError('');
           try {

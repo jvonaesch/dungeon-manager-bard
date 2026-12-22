@@ -213,6 +213,18 @@ export function createPlayer(
       target.splice(Math.max(0, Math.min(pos, target.length)), 0, { ...item, queued: list === 'queue' });
       set({ queue: [...queue.slice(0, o), ...queued, ...next] });
     },
+    /** Removes every song of a provider from the queue (and stops when one of them plays): its account was disconnected. */
+    dropProvider(provider: string) {
+      const playing = state.queue[state.index]?.provider === provider;
+      if (playing) audio().pause();
+      const kept = state.queue.filter((t) => t.provider !== provider);
+      const current = playing ? undefined : state.queue[state.index];
+      set({
+        queue: kept,
+        index: current ? kept.indexOf(current) : -1,
+        ...(playing ? { playing: false, position: 0 } : {}),
+      });
+    },
     /** Empties the queue (and stops). */
     clear() {
       if (state.index >= 0) audio().pause();

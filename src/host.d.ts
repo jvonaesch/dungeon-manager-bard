@@ -34,6 +34,9 @@ declare module '@dungeon-manager/host' {
     ((buildUrl: (redirectUri: string) => string | Promise<string>) => Promise<OAuthSession | null>) | undefined;
 
   /** The fixed redirect address of the desktop and Android apps, null on the web (`undefined` on older hosts). */
+  /** Where the app runs. Missing in an app older than this export. */
+  export const hostPlatform: (() => 'desktop' | 'android' | 'web') | undefined;
+
   export const oauthRedirectUri: (() => string | null) | undefined;
 
   export const openMenu: ((at: { x: number; y: number }, items: MenuEntry[], label?: string) => void) | undefined;

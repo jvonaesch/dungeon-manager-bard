@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { SpotifyError } from '../providers/spotify';
 import { createSpotifyRemoteBackend, chooseDevice, chosenDevice, listDevices } from './spotifyRemote';
 import { sdkPlayerAvailable } from './spotifyMode';
-import { describeSpotifyError, SCOPES } from '../providers/spotify';
+import { describeSpotifyError, scopesFor } from '../providers/spotify';
 import type { BackendEvent } from './types';
 
 type Call = { path: string; method?: string; body?: unknown };
@@ -17,6 +18,8 @@ function setup(answer: (path: string) => unknown = () => undefined, device = '')
     }) as never,
     device: () => device,
     pollMs: 5,
+    tickMs: 5,
+    debounceMs: 1,
   });
   backend.on((e) => events.push(e));
   return { backend, calls, events };
@@ -118,16 +121,93 @@ describe('devices', () => {
 
 describe('mode and messages', () => {
   it('uses the SDK player only outside the desktop and Android apps', () => {
-    expect(sdkPlayerAvailable({})).toBe(true);
-    expect(sdkPlayerAvailable({ dungeonManagerDesktop: {} })).toBe(false);
-    expect(sdkPlayerAvailable({ Capacitor: { isNativePlatform: () => true } })).toBe(false);
-    expect(sdkPlayerAvailable({ Capacitor: { isNativePlatform: () => false } })).toBe(true);
+    expect(sdkPlayerAvailable('web')).toBe(true);
+    expect(sdkPlayerAvailable('desktop')).toBe(false);
+    expect(sdkPlayerAvailable('android')).toBe(false);
   });
 
   it('explains a missing device and missing Premium, and asks for the playback scopes', () => {
-    expect(describeSpotifyError(404, { reason: 'NO_ACTIVE_DEVICE' })).toMatch(/No Spotify device is active/);
-    expect(describeSpotifyError(403, { reason: 'PREMIUM_REQUIRED' })).toMatch(/Premium/);
-    expect(SCOPES).toContain('user-modify-playback-state');
-    expect(SCOPES).toContain('user-read-playback-state');
+    expect(describeSpotifyError(404, { error: { reason: 'NO_ACTIVE_DEVICE' } })).toMatch(/No Spotify device is active/);
+    expect(describeSpotifyError(403, { error: { reason: 'PREMIUM_REQUIRED' } })).toMatch(/Premium/);
+    expect(scopesFor(false)).toContain('user-modify-playback-state');
+    expect(scopesFor(false)).toContain('user-read-playback-state');
+    expect(scopesFor(false)).not.toContain('streaming');
+    expect(scopesFor(true)).toContain('streaming');
+    expect(scopesFor(true)).not.toContain('user-read-playback-state');
+    for (const s of [true, false]) {
+      expect(scopesFor(s)).not.toContain('user-read-email');
+      expect(scopesFor(s)).not.toContain('user-read-private');
+      expect(scopesFor(s)).not.toContain('playlist-read-collaborative');
+    }
+  });
+});
+
+describe('rate limits while polling', () => {
+  const limited = (reason: string, retryAfter = 0) => new SpotifyError('Rate limited', 429, reason, retryAfter);
+
+  it('stops polling for good when the quota is used up, and starts again on the next play', async () => {
+    let polls = 0;
+    let quota = true;
+    const { backend, events } = setup((p) => {
+      if (p !== '/me/player') return undefined;
+      polls++;
+      return quota
+        ? limited('QUOTA_EXCEEDED')
+        : { is_playing: true, progress_ms: 1000, item: { uri: 'spotify:track:a', duration_ms: 9000 } };
+    });
+    backend.load('spotify:track:a');
+    await backend.play();
+    await wait(60);
+    expect(polls).toBe(1);
+    expect(events.filter((e) => e.type === 'error')).toHaveLength(1);
+    quota = false;
+    await backend.play();
+    await wait(30);
+    expect(polls).toBeGreaterThan(1);
+  });
+
+  it('waits after another 429 instead of asking again at once', async () => {
+    let polls = 0;
+    const { backend } = setup((p) => {
+      if (p !== '/me/player') return undefined;
+      polls++;
+      return limited('', 30);
+    });
+    backend.load('spotify:track:a');
+    await backend.play();
+    await wait(60);
+    expect(polls).toBe(1);
+  });
+});
+
+describe('request volume', () => {
+  it('counts the position locally between polls and sends a seek or volume change once the slider rests', async () => {
+    const calls: string[] = [];
+    const backend = createSpotifyRemoteBackend({
+      request: (async (path: string) => {
+        calls.push(path);
+        return path === '/me/player'
+          ? { is_playing: true, progress_ms: 1000, item: { uri: 'spotify:track:a', duration_ms: 600000 } }
+          : undefined;
+      }) as never,
+      device: () => '',
+      pollMs: 10_000,
+      tickMs: 5,
+      debounceMs: 20,
+    });
+    const times: number[] = [];
+    backend.on((e) => e.type === 'time' && times.push(e.position));
+    backend.load('spotify:track:a');
+    await backend.play();
+    await wait(60);
+    expect(calls.filter((c) => c === '/me/player')).toHaveLength(1);
+    expect(times.length).toBeGreaterThan(3);
+    expect(times[times.length - 1]).toBeGreaterThan(times[0]);
+    backend.setVolume(0.8); // the player's own first call is ignored
+    for (const v of [0.1, 0.2, 0.3]) backend.setVolume(v);
+    for (const s of [10, 20, 30]) backend.seek(s);
+    await wait(50);
+    expect(calls.filter((c) => c.includes('/volume'))).toEqual(['/me/player/volume?volume_percent=30']);
+    expect(calls.filter((c) => c.includes('/seek'))).toEqual(['/me/player/seek?position_ms=30000']);
   });
 });
