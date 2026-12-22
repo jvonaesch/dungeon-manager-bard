@@ -1,4 +1,4 @@
-import { spotifyRequest } from '../providers/spotify';
+import { SpotifyError, spotifyRequest } from '../providers/spotify';
 import type { AudioBackend, BackendEvent } from './types';
 
 const DEVICE_KEY = 'bard.spotify.device';
@@ -51,20 +51,28 @@ interface PlayerStateAnswer {
 export interface RemoteDeps {
   request?: typeof spotifyRequest;
   device?: () => string;
-  /** How often the position is read while playing, in milliseconds. */
+  /** How often the player state is asked from Spotify while playing, in milliseconds (the position in between is counted locally). */
   pollMs?: number;
+  /** How often the position is reported to the player, in milliseconds. */
+  tickMs?: number;
+  /** Seek and volume changes are sent once the slider has rested this long, in milliseconds. */
+  debounceMs?: number;
 }
 
 /**
  * Plays Spotify tracks by controlling one of the user's Spotify devices (their phone or computer app, a speaker) through
  * the Web API: no sound is produced in Bard, so it works where the Web Playback SDK cannot (desktop and Android apps).
- * Needs Premium. A track is started with `PUT /me/player/play`, the position is polled (`GET /me/player`); a track that
- * is no longer the current one, or that stopped at its end, counts as ended. Each track is played on its own, so the
- * queue and repeat stay with the player store.
+ * Needs Premium. A track is started with `PUT /me/player/play`. To keep the request volume low (Spotify's quota is
+ * shared by all of the developer's apps) the state (`GET /me/player`) is asked only every few seconds and once when
+ * the track should be over; the position in between is counted locally. A track that is no longer the current one, or
+ * that stopped at its end, counts as ended. Seek and volume are sent when the slider rests, not on every step. Each
+ * track is played on its own, so the queue and repeat stay with the player store.
  */
 export function createSpotifyRemoteBackend(deps: RemoteDeps = {}): AudioBackend {
   const request = deps.request ?? spotifyRequest;
   const device = deps.device ?? (() => chosenDevice());
+  const pollMs = deps.pollMs ?? 5000;
+  const debounceMs = deps.debounceMs ?? 300;
   const listeners = new Set<(e: BackendEvent) => void>();
   const emit = (e: BackendEvent) => listeners.forEach((l) => l(e));
 
@@ -73,7 +81,15 @@ export function createSpotifyRemoteBackend(deps: RemoteDeps = {}): AudioBackend 
   let playing = false;
   let busy = false;
   let volumeKnown = false;
+  let rateLimited = 0;
+  let holdUntil = 0;
+  let lastPoll = 0;
+  /** The last known position (seconds) and when it was read, for counting on locally; `baseAt` 0 means unknown. */
+  let basePos = 0;
+  let baseAt = 0;
+  let duration = 0;
   let timer: ReturnType<typeof setInterval> | undefined;
+  const waiting = new Map<string, ReturnType<typeof setTimeout>>();
 
   const query = (params: Record<string, string | number>) => {
     const d = device();
@@ -85,36 +101,79 @@ export function createSpotifyRemoteBackend(deps: RemoteDeps = {}): AudioBackend 
   };
   const quietly = (p: Promise<unknown>) =>
     p.catch((e: unknown) => emit({ type: 'error', message: (e as Error).message }));
+  /** Runs `fn` once `key` has been quiet for the debounce time (a later call replaces an earlier one). */
+  const later = (key: string, fn: () => void) => {
+    clearTimeout(waiting.get(key));
+    waiting.set(
+      key,
+      setTimeout(() => {
+        waiting.delete(key);
+        fn();
+      }, debounceMs),
+    );
+  };
+
+  const stopPolling = () => {
+    clearInterval(timer);
+    timer = undefined;
+  };
 
   async function poll() {
-    if (!playing || !current || busy) return;
+    if (!playing || !current || busy || Date.now() < holdUntil) return;
     busy = true;
+    lastPoll = Date.now();
     try {
       const s = await request<PlayerStateAnswer | undefined>('/me/player');
       if (!playing || !current) return;
-      const uri = current;
-      const duration = (s?.item?.duration_ms ?? 0) / 1000;
+      duration = (s?.item?.duration_ms ?? 0) / 1000;
       const position = (s?.progress_ms ?? 0) / 1000;
-      const other = !s?.item || s.item.uri !== uri;
+      const other = !s?.item || s.item.uri !== current;
       // Over: something else is playing now, or the track stopped at its start/end (the Web API has no "ended").
       const stopped = !!s && !s.is_playing && (position === 0 || (duration > 0 && position >= duration - 1.5));
+      rateLimited = 0;
       if (other || stopped) {
         current = '';
         playing = false;
         emit({ type: 'ended' });
       } else {
+        basePos = position;
+        baseAt = Date.now();
         emit({ type: 'time', position, duration });
       }
     } catch (e) {
-      // A passing failure (network, rate limit) must not end the song; a lost login or missing Premium should show.
-      emit({ type: 'error', message: (e as Error).message });
+      const status = e instanceof SpotifyError ? e.status : 0;
+      if (status === 429 && (e as SpotifyError).reason !== 'QUOTA_EXCEEDED' && ++rateLimited <= 3) {
+        // Rate limited (the request helper already retried): wait the time Spotify names, a few times at most.
+        holdUntil = Date.now() + Math.max((e as SpotifyError).retryAfter ?? 0, 5) * 1000;
+      } else if (status === 429 || status === 401 || status === 403) {
+        // Quota used up (never retried), a lost login or missing rights: asking again would not help.
+        stopPolling();
+        emit({ type: 'error', message: (e as Error).message });
+      } else {
+        // A passing failure (network, 5xx) must not end the song.
+        emit({ type: 'error', message: (e as Error).message });
+      }
     } finally {
       busy = false;
     }
   }
 
+  function tick() {
+    if (!playing || !current) return;
+    const now = Date.now();
+    const position = baseAt ? basePos + (now - baseAt) / 1000 : 0;
+    const over = baseAt > 0 && duration > 0 && position >= duration;
+    if (now - lastPoll >= pollMs || !baseAt || (over && now - lastPoll >= 1500)) {
+      void poll();
+    } else if (!over) {
+      emit({ type: 'time', position, duration });
+    }
+  }
+
   const ensureTimer = () => {
-    timer ??= setInterval(() => void poll(), deps.pollMs ?? 2000);
+    rateLimited = 0;
+    holdUntil = 0;
+    timer ??= setInterval(tick, deps.tickMs ?? 1000);
   };
 
   return {
@@ -126,6 +185,9 @@ export function createSpotifyRemoteBackend(deps: RemoteDeps = {}): AudioBackend 
         const uri = pending;
         pending = '';
         current = uri;
+        basePos = 0;
+        baseAt = 0;
+        duration = 0;
         try {
           await request<void>(`/me/player/play${query({})}`, { method: 'PUT', body: { uris: [uri] } });
         } catch (e) {
@@ -134,8 +196,10 @@ export function createSpotifyRemoteBackend(deps: RemoteDeps = {}): AudioBackend 
         }
       } else {
         await request<void>(`/me/player/play${query({})}`, { method: 'PUT' });
+        baseAt = 0; // the position is read again at the next tick
       }
       playing = true;
+      lastPoll = Date.now();
       ensureTimer();
     },
     pause() {
@@ -143,9 +207,13 @@ export function createSpotifyRemoteBackend(deps: RemoteDeps = {}): AudioBackend 
       void quietly(request<void>(`/me/player/pause${query({})}`, { method: 'PUT' }));
     },
     seek(seconds) {
-      void quietly(
-        request<void>(`/me/player/seek${query({ position_ms: Math.round(seconds * 1000) })}`, { method: 'PUT' }),
-      );
+      basePos = seconds;
+      baseAt = Date.now();
+      later('seek', () => {
+        void quietly(
+          request<void>(`/me/player/seek${query({ position_ms: Math.round(seconds * 1000) })}`, { method: 'PUT' }),
+        );
+      });
     },
     setVolume(v) {
       // The player sets its own volume once when the backend is created; that must not change the device's volume.
@@ -154,18 +222,17 @@ export function createSpotifyRemoteBackend(deps: RemoteDeps = {}): AudioBackend 
         return;
       }
       // Some devices (phones' own volume, speakers) refuse remote volume; that is not worth an error.
-      void request<void>(`/me/player/volume${query({ volume_percent: Math.round(v * 100) })}`, { method: 'PUT' }).catch(
-        () => undefined,
-      );
+      later('volume', () => {
+        void request<void>(`/me/player/volume${query({ volume_percent: Math.round(v * 100) })}`, {
+          method: 'PUT',
+        }).catch(() => undefined);
+      });
     },
     on(l) {
       listeners.add(l);
       return () => {
         listeners.delete(l);
-        if (!listeners.size) {
-          clearInterval(timer);
-          timer = undefined;
-        }
+        if (!listeners.size) stopPolling();
       };
     },
   };

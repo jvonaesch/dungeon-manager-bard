@@ -12,7 +12,9 @@ import {
   redirectProblem,
   redirectUri,
   missingScopes,
-  SCOPES,
+  reasonOf,
+  SpotifyError,
+  neededScopes,
   setClientId,
   spotifyAuth,
   spotifyRequest,
@@ -42,7 +44,7 @@ describe('spotify login', () => {
     const store = memoryStorage();
     const url = new URL(await beginLogin('http://127.0.0.1/cb', store));
     expect(url.searchParams.get('client_id')).toBe(DEFAULT_CLIENT_ID);
-    expect(url.searchParams.get('scope')).toBe(SCOPES.join(' '));
+    expect(url.searchParams.get('scope')).toBe(neededScopes().join(' '));
     expect(url.searchParams.get('code_challenge_method')).toBe('S256');
     expect(spotifyAuth(store)).toBe('signed-out');
     const fetchFn = (async () =>
@@ -144,13 +146,13 @@ describe('scopes and API requests', () => {
   }
 
   it('asks for another login when scopes are missing', async () => {
-    expect(missingScopes(await login(undefined))).toEqual(SCOPES);
-    expect(missingScopes(await login(SCOPES.join(' ')))).toEqual([]);
+    expect(missingScopes(await login(undefined))).toEqual(neededScopes());
+    expect(missingScopes(await login(neededScopes().join(' ')))).toEqual([]);
     expect(missingScopes(await login('streaming'))).toContain('user-library-read');
   });
 
   it('sends the token and retries one short rate limit', async () => {
-    const store = await login(SCOPES.join(' '));
+    const store = await login(neededScopes().join(' '));
     const seen: string[] = [];
     let calls = 0;
     const fetchFn = (async (url: string, init: RequestInit) => {
@@ -166,11 +168,41 @@ describe('scopes and API requests', () => {
     ]);
   });
 
-  it('throws a readable error and does not retry a spent quota', async () => {
-    const store = await login(SCOPES.join(' '));
-    const quota = (async () =>
-      new Response('{"reason":"QUOTA_EXCEEDED"}', { status: 429, headers: { 'Retry-After': '1' } })) as typeof fetch;
-    await expect(spotifyRequest('/x', {}, store, quota)).rejects.toThrow(/quota/);
+  const quotaAnswer = () =>
+    new Response('{"error":{"status":429,"message":"Too many requests","reason":"QUOTA_EXCEEDED"}}', {
+      status: 429,
+      headers: { 'Retry-After': '120' },
+    });
+
+  it('stops at a spent quota, shows the "temporarily unavailable" message and sends nothing until Retry-After has passed', async () => {
+    const store = await login(neededScopes().join(' '));
+    let calls = 0;
+    const quota = (async () => (calls++, quotaAnswer())) as unknown as typeof fetch;
+    const failed = await spotifyRequest('/x', {}, store, quota).catch((e: unknown) => e);
+    expect(failed).toBeInstanceOf(SpotifyError);
+    expect(failed).toMatchObject({ status: 429, reason: 'QUOTA_EXCEEDED', retryAfter: 120 });
+    expect((failed as Error).message).toMatch(/temporarily unavailable/);
+    expect(calls).toBe(1);
+    // Blocked: no further request leaves, whatever the endpoint.
+    await expect(spotifyRequest('/y', {}, store, quota)).rejects.toThrow(/temporarily unavailable/);
+    expect(calls).toBe(1);
+  });
+
+  it('retries a rate limit (429 without a reason) three times at most, then fails', async () => {
+    const store = await login(neededScopes().join(' '));
+    let calls = 0;
+    const limited = (async () => (
+      calls++,
+      new Response('{"error":{"status":429}}', { status: 429, headers: { 'Retry-After': '0' } })
+    )) as unknown as typeof fetch;
+    await expect(spotifyRequest('/x', {}, store, limited)).rejects.toMatchObject({ status: 429, reason: '' });
+    expect(calls).toBe(4); // the first try and three retries
+  });
+
+  it('finds the reason where Spotify puts it: error.reason', () => {
+    expect(reasonOf({ error: { reason: 'NO_ACTIVE_DEVICE' } })).toBe('NO_ACTIVE_DEVICE');
+    expect(reasonOf({ error: { status: 429 } })).toBe('');
+    expect(reasonOf(undefined)).toBe('');
   });
 });
 

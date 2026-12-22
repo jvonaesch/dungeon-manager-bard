@@ -8,6 +8,7 @@ vi.mock('@dungeon-manager/host', () => ({
   Icon: () => null,
   beginOAuth: undefined,
   oauthRedirectUri: undefined,
+  hostPlatform: undefined,
 }));
 import bard from '../index';
 import { memoryStorage } from '../test/memoryStorage';
@@ -20,8 +21,7 @@ import { createNav } from './nav';
 import type { LibraryApi } from '../providers/spotifyLibrary';
 import { QueueView } from './QueueView';
 import { createFolders } from '../providers/folders';
-import { spotifyLogout } from '../providers/spotify';
-import { SCOPES } from '../providers/spotify';
+import { neededScopes, spotifyAuth, spotifyLogout } from '../providers/spotify';
 
 const backend = () => ({
   load() {},
@@ -70,7 +70,12 @@ describe('Bard UI', () => {
   });
 
   it('offers the Spotify login', () => {
+    localStorage.clear();
     render(<BardTab p={createPlayer(backend)} />);
+    // The terms of use and the privacy notice have to be accepted first.
+    expect(screen.getByRole('button', { name: 'Log in with Spotify' })).toBeDisabled();
+    expect(screen.getByText('Terms of use')).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText(/accept the terms of use/));
     expect(screen.getByRole('button', { name: 'Log in with Spotify' })).toBeEnabled();
     expect(screen.getByText(/only its owner and a few invited users/)).toBeInTheDocument();
     expect(screen.queryByText('Deezer')).toBeNull();
@@ -94,13 +99,35 @@ describe('Music tab', () => {
   const signIn = () =>
     localStorage.setItem(
       'bard.spotify',
-      JSON.stringify({ accessToken: 'a', refreshToken: 'r', expiresAt: Date.now() + 1e7, scope: SCOPES.join(' ') }),
+      JSON.stringify({
+        accessToken: 'a',
+        refreshToken: 'r',
+        expiresAt: Date.now() + 1e7,
+        scope: neededScopes().join(' '),
+      }),
     );
 
   it('offers the login first', () => {
     localStorage.clear();
     render(<BardTab p={createPlayer(backend, memoryStorage())} n={createNav()} api={api} />);
+    expect(screen.getByRole('button', { name: 'Log in with Spotify' })).toBeDisabled();
+    fireEvent.click(screen.getByLabelText(/accept the terms of use/));
     expect(screen.getByRole('button', { name: 'Log in with Spotify' })).toBeEnabled();
+    localStorage.clear();
+  });
+
+  it('deletes what came from the account when it is disconnected', () => {
+    signIn();
+    localStorage.setItem('bard.pins', '["playlist:1"]');
+    localStorage.setItem('bard.spotify.device', 'dev');
+    const n = createNav();
+    render(<BardTab p={createPlayer(backend, memoryStorage())} n={n} api={api} />);
+    act(() => n.go({ page: 'settings' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Log out' }));
+    expect(localStorage.getItem('bard.pins')).toBeNull();
+    expect(localStorage.getItem('bard.spotify.device')).toBeNull();
+    expect(spotifyAuth()).toBe('signed-out');
+    localStorage.clear();
   });
 
   it('shows panels, opens one, plays a song and goes back', async () => {

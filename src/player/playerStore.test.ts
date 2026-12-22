@@ -153,3 +153,27 @@ describe('player', () => {
     expect(f.log).toContain('load u1');
   });
 });
+
+describe('dropProvider', () => {
+  it('removes the songs of a disconnected provider and stops when one of them plays', async () => {
+    const fake = () => ({
+      load() {},
+      play: async () => {},
+      pause() {},
+      seek() {},
+      setVolume() {},
+      on: () => () => {},
+    });
+    const t = (id: string, provider: string) => ({ id, provider, title: id, url: `${provider}:${id}` });
+    const p = createPlayer(fake, memoryStorage());
+    await p.playQueue([t('a', 'local'), t('b', 'spotify'), t('c', 'local')], 0);
+    p.dropProvider('spotify');
+    expect(p.getState().queue.map((x) => x.id)).toEqual(['a', 'c']);
+    expect(p.getState().index).toBe(0);
+    await p.playQueue([t('a', 'local'), t('b', 'spotify')], 1);
+    p.dropProvider('spotify');
+    expect(p.getState().queue.map((x) => x.id)).toEqual(['a']);
+    expect(p.getState().index).toBe(-1);
+    expect(p.getState().playing).toBe(false);
+  });
+});

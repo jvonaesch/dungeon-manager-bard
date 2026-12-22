@@ -60,6 +60,10 @@ export function createFolders(store: Pick<Storage, 'getItem' | 'setItem'> = loca
         filed: Object.fromEntries(Object.entries(data.filed).filter(([, f]) => f !== id)),
       });
     },
+    /** Forgets which playlists are in which folder (they are the account's playlists; used when it is disconnected). */
+    forgetPlaylists() {
+      commit({ ...data, filed: {} });
+    },
     /** Puts a playlist in a folder, or (null) back in the library. */
     file(playlistId: string, folderId: string | null) {
       const filed = { ...data.filed };
