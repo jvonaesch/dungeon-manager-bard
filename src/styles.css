@@ -1129,3 +1129,19 @@
 .bard-legal li + li {
   margin-top: 4px;
 }
+
+/* An error line in the playback bar: while hovered or focused it scrolls through to its end (useMarquee.ts); the whole
+   text is also in its tooltip. On touch screens it scrolls by hand. */
+.bard-bar__title .is-scrolling {
+  text-overflow: clip;
+}
+@media (hover: none) {
+  .bard-bar__title .bard-error {
+    overflow-x: auto;
+    text-overflow: clip;
+    scrollbar-width: none;
+  }
+  .bard-bar__title .bard-error::-webkit-scrollbar {
+    display: none;
+  }
+}

@@ -4,6 +4,7 @@ import { barVisible, player, usePlayer, type Player } from '../player/playerStor
 import { BARD_VIEW } from '../view';
 import { formatTime } from './format';
 import { useArtworkColor } from './artworkColor';
+import { useMarquee } from './useMarquee';
 import { AppIcon, ExplicitBadge } from './icons';
 import { nav, useNav, type Nav } from './nav';
 import { SpotifyLink } from './SpotifyLink';
@@ -19,6 +20,7 @@ export function PlaybackBar({ p = player, n = nav }: { p?: Player; n?: Nav }) {
   const spotify = track?.provider === 'spotify';
   // Spotify's guidelines: a playing view takes its background from the artwork (Spotify black when that fails).
   const artwork = useArtworkColor(spotify ? track?.image : undefined);
+  const [scrollError, errorHover] = useMarquee<HTMLElement>();
   if (!barVisible(s)) return null;
   return (
     <div
@@ -31,7 +33,12 @@ export function PlaybackBar({ p = player, n = nav }: { p?: Player; n?: Nav }) {
         {track?.image ? <img src={track.image} alt="" width={48} height={48} /> : <span className="bard-bar__art" />}
         <div className="bard-bar__title">
           <strong>{track?.title ?? 'Nothing playing'}</strong>
-          <span className={s.error ? 'bard-error' : undefined}>
+          <span
+            className={s.error ? 'bard-error' : undefined}
+            title={s.error}
+            ref={s.error ? scrollError : undefined}
+            {...(s.error ? errorHover : {})}
+          >
             {!s.error && track?.explicit && <ExplicitBadge />}
             {s.error ?? track?.artist}
           </span>

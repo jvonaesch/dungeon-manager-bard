@@ -168,6 +168,16 @@ describe('scopes and API requests', () => {
     ]);
   });
 
+  it('accepts the empty or plain-text answers of the player endpoints (pause, seek, volume)', async () => {
+    const store = await login(neededScopes().join(' '));
+    for (const body of ['', 'xx', '  ']) {
+      const answer = (async () => new Response(body, { status: 200 })) as typeof fetch;
+      await expect(spotifyRequest('/me/player/pause', { method: 'PUT' }, store, answer)).resolves.toBeUndefined();
+    }
+    const json = (async () => new Response('{"a":1}')) as typeof fetch;
+    await expect(spotifyRequest('/x', {}, store, json)).resolves.toEqual({ a: 1 });
+  });
+
   const quotaAnswer = () =>
     new Response('{"error":{"status":429,"message":"Too many requests","reason":"QUOTA_EXCEEDED"}}', {
       status: 429,

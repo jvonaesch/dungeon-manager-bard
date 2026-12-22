@@ -75,6 +75,7 @@ describe('Bard UI', () => {
     // The terms of use and the privacy notice have to be accepted first.
     expect(screen.getByRole('button', { name: 'Log in with Spotify' })).toBeDisabled();
     expect(screen.getByText('Terms of use')).toBeInTheDocument();
+    expect(screen.getByText(/takes no\s+responsibility for any damage/)).toBeInTheDocument();
     fireEvent.click(screen.getByLabelText(/accept the terms of use/));
     expect(screen.getByRole('button', { name: 'Log in with Spotify' })).toBeEnabled();
     expect(screen.getByText(/only its owner and a few invited users/)).toBeInTheDocument();
