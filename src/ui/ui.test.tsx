@@ -306,6 +306,31 @@ describe('Music tab', () => {
     localStorage.clear();
   });
 
+  it('adds a single song to the queue from its right-click menu', async () => {
+    localStorage.clear();
+    openMenu.mockClear();
+    signIn();
+    const p = createPlayer(backend, memoryStorage());
+    await act(() => p.playQueue([sp(9)]));
+    const n = createNav();
+    render(<BardTab p={p} n={n} api={api} />);
+    await screen.findByRole('button', { name: 'Open Tavern' });
+    act(() => n.go({ page: 'collection', item: pl }));
+    fireEvent.contextMenu((await screen.findByRole('button', { name: 'Play Song 3' })).closest('li')!);
+    const [, items, label] = openMenu.mock.calls[0] as [
+      unknown,
+      { label?: string; icon?: string; onSelect?: () => void }[],
+      string,
+    ];
+    expect(label).toBe('Song 3');
+    expect(items.map((i) => i.label)).toEqual(['Play', 'Add to queue']);
+    expect(items.every((i) => !!i.icon)).toBe(true);
+    await act(async () => items[1].onSelect!());
+    expect(p.getState().queue.map((t) => t.id)).toEqual(['s9', 's3']);
+    expect(p.getState().index).toBe(0); // what plays keeps playing
+    localStorage.clear();
+  });
+
   it('switches the library between big tiles and a list (small tiles are switched off), and remembers it', async () => {
     localStorage.clear();
     signIn();

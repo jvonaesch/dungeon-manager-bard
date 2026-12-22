@@ -3,6 +3,7 @@ import { player, usePlayer, type Player } from '../player/playerStore';
 import type { Track } from '../player/types';
 import type { LibraryApi, LibraryItem, Page } from '../providers/spotifyLibrary';
 import { Panel } from './Library';
+import { showContextMenu } from './contextMenu';
 import { AppIcon } from './icons';
 import { CoverPortrait } from './Portrait';
 import { SpotifyLink } from './SpotifyLink';
@@ -140,6 +141,13 @@ export function Collection({ item, p = player, n, api }: { item: LibraryItem; p?
                 showAlbum={showAlbum}
                 current={current?.provider === 'spotify' && current.id === t.id}
                 onPlay={() => void p.playQueue(tracks, i)}
+                rowProps={{
+                  onContextMenu: (e) =>
+                    showContextMenu(e, t.title, () => [
+                      { label: 'Play', icon: 'bard.play', onSelect: () => void p.playQueue(tracks, i) },
+                      { label: 'Add to queue', icon: 'bard.queue-add', onSelect: () => p.enqueue([t]) },
+                    ]),
+                }}
               />
             ))}
           </ol>
