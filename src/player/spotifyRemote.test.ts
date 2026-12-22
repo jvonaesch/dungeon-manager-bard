@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SpotifyError } from '../providers/spotify';
 import { createSpotifyRemoteBackend, chooseDevice, chosenDevice, listDevices } from './spotifyRemote';
-import { sdkPlayerAvailable } from './spotifyMode';
+import { mobileBrowser, sdkPlayerAvailable } from './spotifyMode';
 import { describeSpotifyError, scopesFor } from '../providers/spotify';
 import type { BackendEvent } from './types';
 
@@ -120,8 +120,17 @@ describe('devices', () => {
 });
 
 describe('mode and messages', () => {
+  it('recognises a mobile browser', () => {
+    expect(mobileBrowser({ userAgent: 'Mozilla/5.0 (Linux; Android 14) Chrome/130 Mobile Safari/537.36' })).toBe(true);
+    expect(
+      mobileBrowser({ userAgent: 'Mozilla/5.0 (Windows NT 10.0) Chrome/130', userAgentData: { mobile: false } }),
+    ).toBe(false);
+    expect(mobileBrowser({ userAgent: 'x', userAgentData: { mobile: true } })).toBe(true);
+  });
+
   it('uses the SDK player only outside the desktop and Android apps', () => {
-    expect(sdkPlayerAvailable('web')).toBe(true);
+    expect(sdkPlayerAvailable('web', false)).toBe(true);
+    expect(sdkPlayerAvailable('web', true)).toBe(false);
     expect(sdkPlayerAvailable('desktop')).toBe(false);
     expect(sdkPlayerAvailable('android')).toBe(false);
   });

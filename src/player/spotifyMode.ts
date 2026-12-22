@@ -12,9 +12,20 @@ export function platform(): Platform {
 }
 
 /**
- * Whether Spotify plays inside Bard (Web Playback SDK) instead of controlling a Spotify device. The SDK needs DRM
- * (Widevine): a browser has it, the desktop app (Electron) and the Android app (WebView) do not.
+ * A browser on a phone or tablet. Spotify does not support the Web Playback SDK in mobile browsers.
  */
-export function sdkPlayerAvailable(where: Platform = platform()): boolean {
-  return where === 'web';
+export function mobileBrowser(
+  nav: Pick<Navigator, 'userAgent'> & { userAgentData?: { mobile?: boolean } } = navigator,
+): boolean {
+  if (typeof nav.userAgentData?.mobile === 'boolean') return nav.userAgentData.mobile;
+  return /Android|iPhone|iPad|iPod|Mobile/i.test(nav.userAgent);
+}
+
+/**
+ * Whether Spotify plays inside Bard (Web Playback SDK) instead of controlling a Spotify device. The SDK needs DRM
+ * (Widevine) and a desktop browser: a desktop browser has it; the desktop app (Electron), the Android app (WebView) and
+ * mobile browsers do not (or Spotify does not support the SDK there).
+ */
+export function sdkPlayerAvailable(where: Platform = platform(), mobile: boolean = mobileBrowser()): boolean {
+  return where === 'web' && !mobile;
 }
