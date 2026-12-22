@@ -63,7 +63,7 @@ From the host API Bard uses `openExtensionView` and `openMenu` (`src/host.d.ts`)
 
 ## Right-click menus, pins, folders, search
 
-- A right click on a song (in a playlist, album or the liked songs: _Play_ and _Add to queue_), on a queued song or on a library panel opens the app's own menu (`showContextMenu`): _Play now_ and _Remove from queue_ in the queue; _Open_, _Play_ and _Pin to top_ / _Unpin_ on a panel.
+- A right click on a song (in a playlist, album or the liked songs: _Play_, _Play next_ and _Add to queue_), on a queued song or on a library panel opens the app's own menu (`showContextMenu`): _Play now_ and _Remove from queue_ in the queue; _Open_, _Play_, _Play next_, _Add to queue_ and _Pin to top_ / _Unpin_ on a panel. _Play next_ puts the songs at the top of the queue (`enqueue(tracks, true)`: right after the current song, before songs queued earlier); _Add to queue_ puts them after those.
 - **Pins** (`providers/pins.ts`, `localStorage` `bard.pins`) are local, not related to the Spotify account. Pinned panels come first, in the order pinned, with a separator after them. In the list view the pin badge sits at the right end of the row, and a title that does not fit scrolls sideways.
 - **Folders** (`providers/folders.ts`, `bard.folders`) group playlists inside Bard only: Spotify's Web API does not expose the folders of its own apps. _New folder_ is hidden for now (`SHOW_NEW_FOLDER` in `ui/Library.tsx`); an opened folder is its own little library with the tab's back button to leave it.
 - The search field filters the loaded panels by name; the selector next to it (All, Playlists, Albums, Artists) is the app's own segmented control (`ui/Segmented.tsx`).

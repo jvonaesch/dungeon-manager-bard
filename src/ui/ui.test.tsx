@@ -296,7 +296,15 @@ describe('Music tab', () => {
     fireEvent.contextMenu(screen.getByRole('button', { name: 'Open Tavern' }).closest('li')!);
     const items = (openMenu.mock.calls[0] as [unknown, { label?: string; onSelect?: () => void }[]])[1];
     // Grouped by meaning (go, playback), with icons.
-    expect(items.map((i) => i.label ?? '|')).toEqual(['Open', '|', 'Play', 'Add to queue', '|', 'Pin to top']);
+    expect(items.map((i) => i.label ?? '|')).toEqual([
+      'Open',
+      '|',
+      'Play',
+      'Play next',
+      'Add to queue',
+      '|',
+      'Pin to top',
+    ]);
     expect((items as unknown as (string | { icon?: string })[]).every((i) => typeof i === 'string' || !!i.icon)).toBe(
       true,
     );
@@ -323,9 +331,9 @@ describe('Music tab', () => {
       string,
     ];
     expect(label).toBe('Song 3');
-    expect(items.map((i) => i.label)).toEqual(['Play', 'Add to queue']);
+    expect(items.map((i) => i.label)).toEqual(['Play', 'Play next', 'Add to queue']);
     expect(items.every((i) => !!i.icon)).toBe(true);
-    await act(async () => items[1].onSelect!());
+    await act(async () => items[2].onSelect!());
     expect(p.getState().queue.map((t) => t.id)).toEqual(['s9', 's3']);
     expect(p.getState().index).toBe(0); // what plays keeps playing
     localStorage.clear();

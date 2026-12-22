@@ -10,4 +10,4 @@
 - **Terms and privacy** are now also public web pages, linked from the login notice.
 - **Playback bar on phones:** the play button is in the middle, the Spotify logo on the right (just the round icon when the bar is narrow), and the queue button disappears when there is no room.
 - **Spotify in a phone's browser** now controls your Spotify app like the Android app does, instead of failing with "Spotify did not answer".
-- **Add to queue** is also in the right-click menu of every song in a playlist or album.
+- **Add to queue** and **Play next** (the top of the queue, right after the current song) are in the right-click menu of every song in a playlist or album, and **Play next** also on playlist and album panels.

@@ -129,6 +129,13 @@ describe('player', () => {
       ['7', '8'],
     ]);
 
+    p.enqueue([t(9)], true); // to the top: right after the current song, before the songs queued earlier
+    expect([ids(), queued()]).toEqual([
+      ['1', '9', '7', '8', '2', '3', '4'],
+      ['9', '7', '8'],
+    ]);
+    p.removeAt(1);
+
     p.moveTo(5, 'queue', 0); // next up -> into the queue, first
     expect([ids(), queued()]).toEqual([
       ['1', '4', '7', '8', '2', '3'],

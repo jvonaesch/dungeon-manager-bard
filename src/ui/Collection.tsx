@@ -145,6 +145,7 @@ export function Collection({ item, p = player, n, api }: { item: LibraryItem; p?
                   onContextMenu: (e) =>
                     showContextMenu(e, t.title, () => [
                       { label: 'Play', icon: 'bard.play', onSelect: () => void p.playQueue(tracks, i) },
+                      { label: 'Play next', icon: 'bard.queue-next', onSelect: () => p.enqueue([t], true) },
                       { label: 'Add to queue', icon: 'bard.queue-add', onSelect: () => p.enqueue([t]) },
                     ]),
                 }}
