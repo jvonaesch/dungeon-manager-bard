@@ -10,9 +10,14 @@ import { AppIcon, ExplicitBadge } from './icons';
 import { nav, useNav, type Nav } from './nav';
 import { SpotifyLink } from './SpotifyLink';
 
-/** Bar widths (CSS pixels) below which the cover is left out, and then the Spotify logo shrinks to its round icon. */
-const NO_COVER_BELOW = 440;
-const ROUND_LOGO_BELOW = 380;
+/**
+ * Widths of the bar's content (CSS pixels) below which it gives things up to leave the title room (phone layout: the
+ * track and the right-hand column share what the centred controls leave): the cover, the full Spotify logo (it becomes
+ * its round icon) and, when even that is too much, the queue button.
+ */
+const NO_COVER_BELOW = 420;
+const ROUND_LOGO_BELOW = 500;
+const NO_QUEUE_BELOW = 345;
 
 /**
  * The bar across the bottom of the whole window (a shell slot), shown while a track is loaded (switch it off in the
@@ -30,6 +35,7 @@ export function PlaybackBar({ p = player, n = nav }: { p?: Player; n?: Nav }) {
   // A narrow bar gives up things in turn to leave room for the title: first the cover, then the Spotify wordmark.
   const noCover = width > 0 && width < NO_COVER_BELOW;
   const roundLogo = width > 0 && width < ROUND_LOGO_BELOW;
+  const noQueue = width > 0 && width < NO_QUEUE_BELOW;
   const visible = barVisible(s);
   // The strip around the bar (the host's, which may add padding under it) is painted like the bar, so the bar reaches the
   // bottom edge of the screen whatever the strip adds below it.
@@ -132,19 +138,21 @@ export function PlaybackBar({ p = player, n = nav }: { p?: Player; n?: Nav }) {
       <div className="bard-bar__side">
         {/* Spotify's guidelines: playing views attribute the content with the logo, linking back to Spotify. */}
         {spotify && <SpotifyLink height={24} cover={artwork} icon={roundLogo} />}
-        <button
-          type="button"
-          className="icon-button bard-hex"
-          title="Show queue"
-          aria-label="Show queue"
-          aria-pressed={route.page === 'queue'}
-          onClick={() => {
-            n.go({ page: 'queue' });
-            void openExtensionView('bard', BARD_VIEW);
-          }}
-        >
-          <AppIcon name="list" />
-        </button>
+        {!noQueue && (
+          <button
+            type="button"
+            className="icon-button bard-hex"
+            title="Show queue"
+            aria-label="Show queue"
+            aria-pressed={route.page === 'queue'}
+            onClick={() => {
+              n.go({ page: 'queue' });
+              void openExtensionView('bard', BARD_VIEW);
+            }}
+          >
+            <AppIcon name="list" />
+          </button>
+        )}
         <input
           type="range"
           className="bard-bar__volume"

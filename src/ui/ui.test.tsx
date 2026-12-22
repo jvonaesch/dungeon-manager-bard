@@ -445,18 +445,26 @@ describe('a narrow playback bar', () => {
   }
   const resize = (w: number) => act(() => widths.forEach((f) => f(w)));
 
-  it('keeps the cover and the full Spotify logo while there is room, drops the cover first, then rounds the logo', async () => {
+  const wide = 'svg[viewBox="0 0 823.46 225.25"]';
+  const round = '.bard-spotify-link--icon svg[viewBox="0 0 236.05 225.25"]';
+
+  it('gives things up as the bar narrows: the full logo becomes the round icon, then the cover goes, then the queue button', async () => {
     const region = await bar();
     resize(900);
     expect(region).not.toHaveClass('bard-bar--no-cover');
-    expect(region.querySelector('svg[viewBox="0 0 823.46 225.25"]')).not.toBeNull();
-    resize(420);
+    expect(region.querySelector(wide)).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Show queue' })).toBeInTheDocument();
+    resize(460);
+    expect(region).not.toHaveClass('bard-bar--no-cover');
+    expect(region.querySelector(wide)).toBeNull();
+    expect(region.querySelector(round)).not.toBeNull();
+    resize(383);
     expect(region).toHaveClass('bard-bar--no-cover');
-    expect(region.querySelector('svg[viewBox="0 0 823.46 225.25"]')).not.toBeNull();
-    resize(360);
-    expect(region).toHaveClass('bard-bar--no-cover');
-    expect(region.querySelector('svg[viewBox="0 0 823.46 225.25"]')).toBeNull();
-    expect(region.querySelector('.bard-spotify-link--icon svg[viewBox="0 0 236.05 225.25"]')).not.toBeNull();
+    expect(region.querySelector(round)).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Show queue' })).toBeInTheDocument();
+    resize(332);
+    expect(screen.queryByRole('button', { name: 'Show queue' })).toBeNull();
+    expect(region.querySelector(round)).not.toBeNull();
   });
 
   it('paints the strip around the bar like the bar, so it reaches the bottom edge', async () => {

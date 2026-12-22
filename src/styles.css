@@ -1030,7 +1030,9 @@
   /* The bar gets two rows: the track with prev / play / next / queue on top, the position across the full width below.
      The repeat and stop buttons and the volume (the device's buttons do that) are left out to leave room for the title. */
   .bard-bar {
-    grid-template-columns: minmax(0, 1fr) auto auto;
+    /* The play button is in the middle of the bar (the controls are centred between two equal columns): the track on
+       the left, the Spotify logo and the queue button on the right. */
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     grid-template-areas:
       'track controls side'
       'seek seek seek';
@@ -1054,6 +1056,7 @@
   }
   .bard-bar__side {
     grid-area: side;
+    justify-self: end;
   }
   .bard-bar__volume,
   .bard-bar__controls > :first-child,
