@@ -429,6 +429,21 @@ function quotaBlocked(until: number): SpotifyError {
  * A Web API request with the user's token. A 429 with a short `Retry-After` is retried once; any other failure throws
  * an error with a readable message (`describeSpotifyError`). Answers 204 with `undefined`.
  */
+/**
+ * The body of a successful answer. The player endpoints (pause, seek, volume, play) answer with an empty body or plain
+ * text rather than JSON (and not always with 204), which must not count as a failure: whatever is not JSON is `undefined`.
+ */
+async function okBody(res: Response): Promise<unknown> {
+  if (res.status === 204) return undefined;
+  const text = await res.text();
+  if (!text.trim()) return undefined;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+}
+
 export async function spotifyRequest<T>(
   path: string,
   init: { method?: string; body?: unknown } = {},
@@ -449,7 +464,7 @@ export async function spotifyRequest<T>(
       },
       body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
     });
-    if (res.ok) return (res.status === 204 ? undefined : await res.json()) as T;
+    if (res.ok) return (await okBody(res)) as T;
     const error = await failure(res);
     if (!(error instanceof SpotifyError) || error.status !== 429) throw error;
     if (error.reason === 'QUOTA_EXCEEDED') {

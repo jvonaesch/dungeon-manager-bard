@@ -11,6 +11,12 @@ export function Legal() {
       <h4>Terms of use</h4>
       <ul>
         <li>
+          <strong>No liability.</strong> Bard is provided &ldquo;as is&rdquo;, without any warranty. Its developer takes
+          no responsibility for any damage or loss caused by this software or by its use, including loss of data,
+          problems with your Spotify account or devices, and any indirect or consequential damage, as far as the law
+          allows. You use it at your own risk.
+        </li>
+        <li>
           Bard makes no warranties or representations on behalf of Spotify. Spotify disclaims all implied warranties for
           its platform, service and content, including merchantability, fitness for a particular purpose and
           non-infringement.
