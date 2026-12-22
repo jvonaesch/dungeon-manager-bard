@@ -1,9 +1,12 @@
+import type { CSSProperties } from 'react';
 import { openExtensionView } from '@dungeon-manager/host';
 import { barVisible, player, usePlayer, type Player } from '../player/playerStore';
 import { BARD_VIEW } from '../view';
 import { formatTime } from './format';
-import { AppIcon } from './icons';
+import { useArtworkColor } from './artworkColor';
+import { AppIcon, ExplicitBadge } from './icons';
 import { nav, useNav, type Nav } from './nav';
+import { SpotifyLink } from './SpotifyLink';
 
 /**
  * The bar across the bottom of the whole window (a shell slot), shown while a track is loaded (switch it off in the
@@ -12,15 +15,26 @@ import { nav, useNav, type Nav } from './nav';
 export function PlaybackBar({ p = player, n = nav }: { p?: Player; n?: Nav }) {
   const s = usePlayer(p);
   const { route } = useNav(n);
-  if (!barVisible(s)) return null;
   const track = s.queue[s.index];
+  const spotify = track?.provider === 'spotify';
+  // Spotify's guidelines: a playing view takes its background from the artwork (Spotify black when that fails).
+  const artwork = useArtworkColor(spotify ? track?.image : undefined);
+  if (!barVisible(s)) return null;
   return (
-    <div className="bard-bar" role="region" aria-label="Playback bar">
+    <div
+      className={`bard-bar${spotify ? ' bard-bar--spotify' : ''}`}
+      style={spotify ? ({ '--bard-bar-bg': artwork } as CSSProperties) : undefined}
+      role="region"
+      aria-label="Playback bar"
+    >
       <div className="bard-bar__track">
         {track?.image ? <img src={track.image} alt="" width={48} height={48} /> : <span className="bard-bar__art" />}
         <div className="bard-bar__title">
           <strong>{track?.title ?? 'Nothing playing'}</strong>
-          <span className={s.error ? 'bard-error' : undefined}>{s.error ?? track?.artist}</span>
+          <span className={s.error ? 'bard-error' : undefined}>
+            {!s.error && track?.explicit && <ExplicitBadge />}
+            {s.error ?? track?.artist}
+          </span>
         </div>
       </div>
       <div className="bard-bar__center">
@@ -88,6 +102,8 @@ export function PlaybackBar({ p = player, n = nav }: { p?: Player; n?: Nav }) {
         </div>
       </div>
       <div className="bard-bar__side">
+        {/* Spotify's guidelines: playing views attribute the content with the logo, linking back to Spotify. */}
+        {spotify && <SpotifyLink height={24} />}
         <button
           type="button"
           className="icon-button bard-hex"

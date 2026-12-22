@@ -18,7 +18,7 @@ const TOKEN = 'https://accounts.spotify.com/api/token';
 /**
  * Only what the app needs: `streaming`, `user-read-email` and `user-read-private` for the Web Playback SDK,
  * `user-read-playback-state` and `user-modify-playback-state` for controlling a Spotify device, and the
- * library scopes (saved songs, albums, playlists, followed artists). A login made with fewer scopes has to be repeated (`missingScopes`).
+ * library scopes (saved songs, albums, playlists). A login made with fewer scopes has to be repeated (`missingScopes`).
  */
 export const SCOPES = [
   'streaming',
@@ -27,7 +27,6 @@ export const SCOPES = [
   'user-read-email',
   'user-read-private',
   'user-library-read',
-  'user-follow-read',
   'playlist-read-private',
   'playlist-read-collaborative',
 ];

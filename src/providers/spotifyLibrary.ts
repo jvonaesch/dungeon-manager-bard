@@ -21,7 +21,7 @@ export interface LibraryItem {
 
 /** What the UI needs from the library; tests pass a fake. */
 export interface LibraryApi {
-  list(kind: Exclude<ItemKind, 'liked'>): Promise<LibraryItem[]>;
+  list(kind: 'playlist' | 'album'): Promise<LibraryItem[]>;
   /** The tracks of a liked-songs, playlist or album item. */
   tracks(item: LibraryItem, offset: number): Promise<Page<Track>>;
   /** The releases of an artist item. */
@@ -31,8 +31,10 @@ export interface LibraryApi {
 export const LIKED_SONGS: LibraryItem = { kind: 'liked', id: 'liked', title: 'Liked Songs', subtitle: 'Playlist' };
 
 const LIMIT = 50;
+/** The artist albums endpoint takes at most 10 per request (50 is refused with "Invalid limit"). */
+const ARTIST_ALBUMS_LIMIT = 10;
 /** Never fetch more than this many pages of one list. */
-const MAX_PAGES = 10;
+const MAX_PAGES = 30;
 
 interface ApiImage {
   url: string;
@@ -52,6 +54,7 @@ interface ApiTrack {
   type?: string;
   is_local?: boolean;
   is_playable?: boolean;
+  explicit?: boolean;
   duration_ms?: number;
   artists?: { name: string }[];
   album?: { name?: string; images?: ApiImage[] };
@@ -68,6 +71,7 @@ export function trackFromApi(t: ApiTrack | null | undefined, album?: { name: str
     id: t.id,
     provider: 'spotify',
     title: t.name ?? t.uri,
+    explicit: t.explicit || undefined,
     artist: t.artists?.map((a) => a.name).join(', ') || undefined,
     album: t.album?.name ?? album?.name,
     image: pickImage(t.album?.images, 80) ?? album?.image,
@@ -166,29 +170,10 @@ export async function savedAlbums(offset = 0, get: Get = defaultGet): Promise<Pa
   return page(raw, offset, (i) => (i.album ? albumItem(i.album) : null));
 }
 
-/** The artists the user follows (cursor paged by Spotify; followed here until the end or the page cap). */
-export async function followedArtists(get: Get = defaultGet): Promise<LibraryItem[]> {
-  const items: LibraryItem[] = [];
-  let after = '';
-  for (let n = 0; n < MAX_PAGES; n++) {
-    const raw = await get<{
-      artists?: {
-        items?: { id: string; name: string; images?: ApiImage[] }[];
-        cursors?: { after?: string | null };
-      };
-    }>(`/me/following?type=artist&limit=${LIMIT}${after ? `&after=${encodeURIComponent(after)}` : ''}`);
-    for (const a of raw.artists?.items ?? [])
-      items.push({ kind: 'artist', id: a.id, title: a.name, subtitle: 'Artist', image: pickImage(a.images, 300) });
-    after = raw.artists?.cursors?.after ?? '';
-    if (!after) break;
-  }
-  return items;
-}
-
 /** An artist's albums and singles. */
 export async function artistAlbums(id: string, offset = 0, get: Get = defaultGet): Promise<Page<LibraryItem>> {
   const raw = await get<ApiPage<ApiAlbum>>(
-    `/artists/${encodeURIComponent(id)}/albums?include_groups=album,single&limit=${LIMIT}&offset=${offset}`,
+    `/artists/${encodeURIComponent(id)}/albums?include_groups=album,single&limit=${ARTIST_ALBUMS_LIMIT}&offset=${offset}`,
   );
   return page(raw, offset, albumItem);
 }
@@ -203,8 +188,7 @@ export async function albumTracks(item: LibraryItem, offset = 0, get: Get = defa
 
 /** The real library, read through the Web API. */
 export const libraryApi: LibraryApi = {
-  list: (kind) =>
-    kind === 'playlist' ? all((o) => playlists(o)) : kind === 'album' ? all((o) => savedAlbums(o)) : followedArtists(),
+  list: (kind) => (kind === 'playlist' ? all((o) => playlists(o)) : all((o) => savedAlbums(o))),
   tracks: (item, offset) =>
     item.kind === 'liked'
       ? savedTracks(offset)

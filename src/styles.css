@@ -15,6 +15,7 @@
   flex: 1;
   min-height: 0;
   height: 100%;
+  overflow-x: hidden;
   overflow-y: auto;
   padding: 20px 24px 32px;
 }
@@ -28,6 +29,63 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.bard-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.bard-title__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bard-spotify-link {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  /* A pill whose round end is concentric with the round Spotify icon: the icon is as far from the top, the bottom and
+     the end as the pill is round, so it sits centred in the rounding. The logo with its wordmark has the icon at
+     its left, the OPEN SPOTIFY button at its right. */
+  padding: 6px 20px 6px 6px;
+  border-radius: 999px;
+  /* Spotify black behind the logo, in white (the one-colour logo on Spotify's own colour); the other way round (white
+     with Spotify black) in the light theme. */
+  --spotify-bg: #191414;
+  --spotify-fg: #fff;
+  background: var(--spotify-bg);
+  color: var(--spotify-fg);
+  text-decoration: none;
+}
+:root[data-theme='light'] .bard-spotify-link {
+  --spotify-bg: #fff;
+  --spotify-fg: #191414;
+  box-shadow: inset 0 0 0 var(--stroke, 1px) var(--color-border-strong);
+}
+.bard-spotify-link:hover,
+.bard-spotify-link:focus-visible {
+  text-decoration: none;
+}
+.bard-spotify-link--label {
+  padding: 6px 6px 6px 20px;
+}
+.bard-spotify-link__text {
+  color: var(--spotify-fg);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.bard-spotify-link:focus-visible {
+  outline: var(--focus-width, 2px) solid var(--color-focus);
+  outline-offset: 2px;
+}
+.bard-spotify {
+  flex: none;
+  width: auto;
+  color: inherit;
 }
 .bard-tab h2 {
   margin: 0 0 16px;
@@ -121,6 +179,7 @@
 }
 .bard-panel {
   position: relative;
+  min-width: 0;
   border-radius: var(--radius);
 }
 .bard-panel__open {
@@ -151,7 +210,8 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.bard-panel__open > span:last-child {
+.bard-panel__open > span:last-child,
+.bard-panel__text > span:last-child {
   color: var(--color-text-muted);
   font-size: 0.85em;
   display: -webkit-box;
@@ -159,30 +219,70 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-.bard-panel__slot {
-  position: absolute;
-  inset: 12px 12px auto;
-  aspect-ratio: 1;
-  pointer-events: none;
+/* The cover and the name are two buttons (the play button sits between the cover and the name, never over the cover). */
+.bard-panel__cover,
+.bard-panel__text {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.bard-panel__cover {
+  display: block;
+  width: 100%;
+}
+.bard-panel__line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  /* As tall as the play button (height = width / 0.866), so the line never grows when the button appears. */
+  min-height: calc(34px / 0.866);
+}
+.bard-panel__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
 }
 .bard-panel__play {
-  position: absolute;
-  right: 8px;
-  bottom: 8px;
-  pointer-events: auto;
+  position: relative;
+  flex: none;
   justify-content: center;
-  width: 40px;
+  /* Hidden until the panel is hovered or focused: it has no width then, and grows in beside the name, which
+     moves over to make room, the button sliding in from the left. On screens without hover it is always there. */
+  width: 0;
+  margin-right: -10px;
   opacity: 0;
-  transform: translateY(6px);
+  transform: translateX(-16px);
+  pointer-events: none;
   transition:
+    width var(--duration, 120ms) var(--ease, ease),
+    margin var(--duration, 120ms) var(--ease, ease),
     opacity var(--duration, 120ms) var(--ease, ease),
     transform var(--duration, 120ms) var(--ease, ease),
     filter var(--duration, 120ms) var(--ease, ease);
 }
 .bard-panel:hover .bard-panel__play,
 .bard-panel:focus-within .bard-panel__play {
+  width: 34px;
+  margin-right: 0;
   opacity: 1;
   transform: none;
+  pointer-events: auto;
+}
+@media (hover: none) {
+  .bard-panel__play {
+    width: 34px;
+    margin-right: 0;
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
+  }
 }
 
 /* ---- Small tiles and list view of the library ---- */
@@ -196,37 +296,40 @@
 .bard-grid--small .bard-panel__open .bard-cover {
   margin-bottom: 4px;
 }
-.bard-grid--small .bard-panel__open > span:last-child {
+.bard-grid--small .bard-panel__open > span:last-child,
+.bard-grid--small .bard-panel__text > span:last-child {
   display: none;
 }
-.bard-grid--small .bard-panel__slot {
-  inset: 8px 8px auto;
+.bard-grid--small .bard-panel__line {
+  gap: 6px;
+  min-height: calc(26px / 0.866);
 }
 .bard-grid--small .bard-panel__play {
-  width: 32px;
-  right: 4px;
-  bottom: 4px;
+  margin-right: -6px;
 }
-.bard-grid--small .bard-panel__pin {
-  top: 12px;
-  left: 12px;
-  width: 22px;
-  height: 22px;
+.bard-grid--small .bard-panel:hover .bard-panel__play,
+.bard-grid--small .bard-panel:focus-within .bard-panel__play {
+  width: 26px;
+  margin-right: 0;
+}
+@media (hover: none) {
+  .bard-grid--small .bard-panel__play {
+    width: 26px;
+    margin-right: 0;
+  }
 }
 .bard-grid--small .bard-panel__menu {
   display: none;
 }
 
 .bard-grid--list {
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 2px;
 }
 .bard-grid--list .bard-panel__open {
   display: grid;
   grid-template-columns: 48px minmax(0, 1fr);
-  grid-template-rows: auto auto;
-  column-gap: 14px;
-  row-gap: 0;
+  column-gap: 12px;
   align-items: center;
   padding: 6px 12px;
   background: transparent;
@@ -235,32 +338,52 @@
 .bard-grid--list .bard-panel:focus-within .bard-panel__open {
   background: var(--color-hover);
 }
-.bard-grid--list .bard-panel__open .bard-cover {
-  grid-row: 1 / span 2;
+/* Panels: cover, then name, with the play button before the cover. It has no width until the row is hovered, so
+   the covers sit at the row's left edge, and it slides in then, moving the row over. (Folders keep the grid.) */
+.bard-grid--list .bard-panel__open:has(.bard-panel__line) {
+  display: flex;
+  flex-direction: row;
+  gap: 12px;
+}
+.bard-grid--list .bard-panel__line {
+  display: contents;
+}
+.bard-grid--list .bard-panel__cover {
+  flex: none;
+  width: 48px;
+}
+.bard-grid--list .bard-panel__play {
+  order: -1;
+  margin-right: -12px;
+}
+.bard-grid--list .bard-panel:hover .bard-panel__play,
+.bard-grid--list .bard-panel:focus-within .bard-panel__play {
+  width: 30px;
+  margin-right: 0;
+}
+@media (hover: none) {
+  .bard-grid--list .bard-panel__play {
+    width: 30px;
+    margin-right: 0;
+  }
+}
+.bard-grid--list .bard-panel__cover .bard-cover,
+.bard-grid--list .bard-panel__open > .bard-cover {
   margin: 0;
 }
-.bard-grid--list .bard-panel__open > span:last-child {
+.bard-grid--list .bard-panel__open > .bard-cover {
+  grid-row: 1 / span 2;
+}
+.bard-grid--list .bard-panel__open > span:last-child,
+.bard-grid--list .bard-panel__text > span:last-child {
   display: block;
   -webkit-line-clamp: 1;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.bard-grid--list .bard-panel__slot {
-  inset: 6px auto auto 12px;
-  width: 48px;
-}
-.bard-grid--list .bard-panel__play {
-  inset: 0;
-  margin: auto;
-  width: 30px;
-  transform: none;
-}
-.bard-grid--list .bard-panel__pin {
-  top: 50%;
-  left: auto;
-  right: 16px;
-  transform: translateY(-50%);
+.bard-grid--list .bard-panel__name {
+  width: 100%;
 }
 .bard-grid--list .bard-panel__menu {
   top: 50%;
@@ -276,20 +399,6 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-}
-.bard-panel__pin {
-  position: absolute;
-  top: 20px;
-  left: 20px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: var(--radius);
-  background: var(--color-surface-raised);
-  color: var(--color-mana-1);
-  pointer-events: none;
 }
 .bard-panel__menu {
   position: absolute;
@@ -390,6 +499,15 @@
   gap: 8px;
   min-width: 0;
 }
+.bard-collection__title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.bard-collection__title h2 {
+  min-width: 0;
+}
 .bard-collection__text h2 {
   margin: 0;
   font-size: clamp(1.6rem, 4vw, 2.6rem);
@@ -481,19 +599,22 @@
   width: 48px;
   height: 48px;
 }
-/* Rows without a number show the play icon on the cover while hovered. */
-.bard-row__cover .bard-row__play {
-  position: absolute;
-  inset: 0;
-  align-items: center;
-  justify-content: center;
-  border-radius: calc(var(--radius) - 2px);
-  background: rgb(0 0 0 / 0.55);
-  color: #fff;
+/* Rows without a number grow a hexagonal play button in at their left while hovered, and the row moves over to make
+   room (the button reuses the panels' play button; the whole row is the real button). */
+.bard-row__hex {
+  margin-right: -12px;
 }
-.bard-row__main:hover .bard-row__cover .bard-row__play,
-.bard-row__main:focus-visible .bard-row__cover .bard-row__play {
-  display: inline-flex;
+.bard-row__main:hover .bard-row__hex,
+.bard-row__main:focus-visible .bard-row__hex {
+  width: 34px;
+  margin-right: 0;
+  opacity: 1;
+  transform: none;
+}
+@media (hover: none) {
+  .bard-row__hex {
+    display: none;
+  }
 }
 .bard-row__title img,
 .bard-row__art {
@@ -619,6 +740,17 @@
   border-top: var(--stroke) solid var(--color-border);
   background: var(--color-surface);
   color: var(--color-text);
+}
+.bard-bar--spotify {
+  /* Spotify song: the artwork's colour behind white text (the host's tokens are redefined for the bar's contents). */
+  --color-text: #fff;
+  --color-text-strong: #fff;
+  --color-text-muted: rgb(255 255 255 / 0.7);
+  --color-hover: rgb(255 255 255 / 0.12);
+  --color-border-strong: rgb(255 255 255 / 0.28);
+  --color-surface-raised: rgb(255 255 255 / 0.1);
+  --color-surface: var(--bard-bar-bg, #191414);
+  background: var(--bard-bar-bg, #191414);
 }
 .bard-bar__track {
   display: flex;
@@ -773,6 +905,18 @@
     transform: rotate(60deg);
   }
 }
+/* The host's motion rule gives every `.mana-button` its own `transition` (filter, box-shadow); repeat the panel play
+   button's longer one over it, so it grows in and fades in instead of snapping. */
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion='reduced']) .bard-panel__play.mana-button {
+    transition:
+      width var(--duration, 120ms) var(--ease, ease),
+      margin var(--duration, 120ms) var(--ease, ease),
+      opacity var(--duration, 120ms) var(--ease, ease),
+      transform var(--duration, 120ms) var(--ease, ease),
+      filter var(--duration, 120ms) var(--ease, ease);
+  }
+}
 /* The host's hover and press rules (inside its motion media query) are more specific than a plain class, so these
    repeat their selector's shape to win: otherwise its square box-shadow ring shows around the hexagon. */
 :root .bard-bar__play.mana-button:hover:not(:disabled),
@@ -804,21 +948,43 @@
   position: relative;
   width: 38px;
 }
-/* The pin badge on pinned panels: the same framed hexagon, as a plain badge (it takes no clicks, so it doesn't turn). */
-.bard-panel__pin.bard-hex {
-  --bard-hex: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 115.47'%3E%3Cpolygon points='50,6.9 94,32.3 94,83.1 50,108.5 6,83.1 6,32.3' fill='black' stroke='black' stroke-width='12' stroke-linejoin='round'/%3E%3C/svg%3E");
-  --bard-hex-border: var(--stroke);
-  --hex-edge: var(--color-border-strong);
-  --hex-fill: var(--color-surface-raised);
-  isolation: isolate;
-  width: 28px;
-  height: auto;
-  aspect-ratio: 0.866;
-  border-radius: 0;
-  background: none;
+/* The pin on pinned panels sits at the right end of the name line, in every view (never over the cover art): just
+   the icon, no frame and no hover effect, since it takes no clicks. */
+.bard-panel__name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
 }
-.bard-grid--small .bard-panel__pin.bard-hex {
-  width: 26px;
+/* A name that doesn't fit ends in an ellipsis; while the panel is hovered or focused it scrolls through to its end
+   and back (useMarquee.ts, which sets `is-scrolling`). Without hover the name just scrolls by hand. */
+.bard-panel__name strong {
+  flex: 1;
+  min-width: 0;
+}
+.bard-panel__name strong.is-scrolling {
+  text-overflow: clip;
+}
+@media (hover: none) {
+  .bard-panel__name strong {
+    overflow-x: auto;
+    text-overflow: clip;
+    scrollbar-width: none;
+  }
+  .bard-panel__name strong::-webkit-scrollbar {
+    display: none;
+  }
+}
+.bard-panel__pin {
+  display: inline-flex;
+  flex: none;
+  margin-left: auto;
+  color: var(--color-text-muted);
+  pointer-events: none;
+}
+.bard-panel__pin svg {
+  width: 16px;
+  height: 16px;
 }
 .bard-bar__seek {
   display: flex;
@@ -905,75 +1071,34 @@
   }
 }
 
-/* ---- A narrow tab: the collection's cover becomes a banner (like the stat sheet's portrait on a phone) ----
-   Full width, square (at most 40 % of the screen high, like the stat sheet's), lightly dimmed, with the name and the play button over it.
-   The picture stays in the part still visible while the page scrolls up over it (--banner-covered, see Portrait.tsx). */
+/* ---- A narrow tab: the collection's cover is a large, centred square above the text ----
+   Nothing is drawn over the cover and it is shown whole and undistorted (Spotify's design guidelines): the name and the
+   play button sit below it. It takes at most 40 % of the screen height, like the stat sheet's portrait. */
 @container bard (width < 600px) {
-  /* The banner starts at the very top of the tab; the back button and the page selector float over it. */
-  .bard-tab:has(.bard-collection) {
-    position: relative;
-    padding-top: 0;
-  }
-  .bard-tab:has(.bard-collection) > .bard-head {
-    position: absolute;
-    inset: 0 0 auto;
-    z-index: 2;
-    margin: 0;
-    padding: 12px 24px;
-  }
-  .bard-tab:has(.bard-collection) > .bard-head .segmented {
-    background: color-mix(in srgb, var(--color-surface) 78%, transparent);
-    backdrop-filter: blur(6px);
-  }
   .bard-collection {
-    position: relative;
-    display: block;
-    margin: 0 -24px 20px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 16px;
   }
   .bard-collection .bard-collection__portrait {
-    display: block;
-    position: relative;
-    width: 100%;
-    height: min(100cqw, 40dvh);
-    aspect-ratio: auto;
-    border-radius: 0;
-    overflow: hidden;
+    align-self: center;
+    width: min(100%, 40dvh);
   }
-  .bard-collection .bard-collection__portrait .bard-cover {
-    position: absolute;
-    top: var(--banner-covered, 0px);
-    left: 0;
-    width: 100%;
-    height: calc(100% - var(--banner-covered, 0px));
-    aspect-ratio: auto;
-    border-radius: 0;
-  }
-  .bard-collection .bard-collection__portrait::after {
-    content: '';
-    position: absolute;
-    inset: var(--banner-covered, 0px) 0 0;
-    background:
-      linear-gradient(to top, rgb(10 14 20 / 0.7), rgb(10 14 20 / 0.2) 70%),
-      linear-gradient(to bottom, rgb(10 14 20 / 0.45), transparent 35%);
-    pointer-events: none;
-  }
-  .bard-collection__text {
-    position: absolute;
-    inset: auto 0 0;
-    padding: 16px 24px;
-    color: #fff;
-    pointer-events: none;
-  }
-  .bard-collection__text h2,
-  .bard-collection__text .bard-eyebrow,
-  .bard-collection__text .bard-note {
-    color: #fff;
-    text-shadow: 0 1px 6px rgb(0 0 0 / 0.5);
-  }
-  .bard-collection__text .bard-note {
-    opacity: 0.85;
-  }
-  .bard-collection__text .bard-actions {
-    pointer-events: auto;
-  }
+}
+
+/* ---- Explicit badge ---- */
+.bard-explicit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.35em;
+  height: 1.35em;
+  margin-right: 6px;
+  border-radius: 3px;
+  background: var(--color-text-muted);
+  color: var(--color-surface);
+  font-size: 0.7em;
+  font-weight: 700;
+  line-height: 1;
+  vertical-align: 0.1em;
 }

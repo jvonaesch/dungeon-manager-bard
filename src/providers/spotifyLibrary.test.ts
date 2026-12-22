@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   albumTracks,
   artistAlbums,
-  followedArtists,
   playlists,
   playlistTracks,
   savedAlbums,
@@ -84,7 +83,7 @@ describe('Spotify library', () => {
     expect((await playlistTracks('p 1', 0, get)).items.map((t) => t.id)).toEqual(['t1', 't2']);
   });
 
-  it("lists saved albums, followed artists (cursor paged) and an artist's releases", async () => {
+  it("lists saved albums and an artist's releases", async () => {
     const album = {
       id: 'a1',
       name: 'Alb',
@@ -99,18 +98,19 @@ describe('Spotify library', () => {
       image: 'cov',
     });
 
-    const paths: string[] = [];
-    const get = (async (path: string) => {
-      paths.push(path);
-      return paths.length === 1
-        ? { artists: { items: [{ id: 'x', name: 'X' }], cursors: { after: 'c1' } } }
-        : { artists: { items: [{ id: 'y', name: 'Y' }], cursors: { after: null } } };
-    }) as never;
-    expect((await followedArtists(get)).map((a) => a.title)).toEqual(['X', 'Y']);
-    expect(paths[1]).toContain('after=c1');
-
-    const rel = await artistAlbums('x', 0, (async () => ({ items: [album], total: 1 })) as never);
+    const asked: string[] = [];
+    const rel = await artistAlbums('x', 0, (async (path: string) => {
+      asked.push(path);
+      return { items: [album], total: 1 };
+    }) as never);
     expect(rel.items[0].id).toBe('a1');
+    expect(asked[0]).toContain('limit=10&');
+  });
+
+  it('keeps the explicit flag of a track', () => {
+    const t = { id: 'x', uri: 'spotify:track:x', name: 'X', explicit: true };
+    expect(trackFromApi(t)?.explicit).toBe(true);
+    expect(trackFromApi({ ...t, explicit: false })?.explicit).toBeUndefined();
   });
 
   it('gives album tracks the cover and name of their album', async () => {

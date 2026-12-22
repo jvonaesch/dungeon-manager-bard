@@ -1,15 +1,16 @@
 import { useEffect, useState } from 'react';
 import type { Player } from '../player/playerStore';
 import type { Track } from '../player/types';
-import type { ItemKind, LibraryApi, LibraryItem, Page } from '../providers/spotifyLibrary';
+import type { LibraryApi, LibraryItem, Page } from '../providers/spotifyLibrary';
 
-export type ListKind = Exclude<ItemKind, 'liked'>;
+/** The kinds of saved lists the library shows (the user's own playlists and saved albums). */
+export type ListKind = 'playlist' | 'album';
 /** Loaded lists by kind, kept by the tab so that coming back from a playlist does not load again. */
 export type LibraryCache = Map<ListKind, LibraryItem[]>;
 
 /** What the library grid shows: everything in one grid, or one kind. */
 export type LibraryFilter = 'all' | ListKind;
-export const ALL_KINDS: ListKind[] = ['playlist', 'album', 'artist'];
+export const ALL_KINDS: ListKind[] = ['playlist', 'album'];
 
 /** The saved lists of some kinds, each loaded once into the tab's cache (all in parallel). */
 export function useLists(kinds: ListKind[], api: LibraryApi, cache: LibraryCache, enabled: boolean) {
@@ -71,12 +72,14 @@ export function useQueueItem(p: Player, api: LibraryApi, onError: (message: stri
 
 /** How the library shows its items: big tiles, small tiles, or one row each. Remembered on this device. */
 export type ViewMode = 'tiles' | 'small' | 'list';
+/** The small tiles view is switched off for now (its code and styles stay); a saved choice of it falls back to big tiles. */
+export const SHOW_SMALL_TILES = false;
 const VIEW_KEY = 'bard.view';
 
 export function loadViewMode(store: Pick<Storage, 'getItem'> = localStorage): ViewMode {
   try {
     const v = store.getItem(VIEW_KEY);
-    return v === 'small' || v === 'list' ? v : 'tiles';
+    return v === 'list' || (v === 'small' && SHOW_SMALL_TILES) ? v : 'tiles';
   } catch {
     return 'tiles';
   }

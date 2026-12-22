@@ -1,7 +1,7 @@
 import type { HTMLAttributes, ReactNode } from 'react';
 import type { Track } from '../player/types';
 import { formatTime } from './format';
-import { AppIcon } from './icons';
+import { AppIcon, ExplicitBadge } from './icons';
 
 /** One track as a row: number or play icon, cover, title and artist, optionally the album, and the time on the right. */
 export function TrackRow({
@@ -41,17 +41,22 @@ export function TrackRow({
           </span>
         )}
         <span className="bard-row__title">
+          {number === undefined && (
+            <span className="mana-button bard-panel__play bard-row__hex" aria-hidden="true">
+              <AppIcon name="bard.play" />
+            </span>
+          )}
           <span className="bard-row__cover">
             {track.image ? <img src={track.image} alt="" width={48} height={48} /> : <span className="bard-row__art" />}
-            {number === undefined && (
-              <span className="bard-row__play">
-                <AppIcon name="bard.play" />
-              </span>
-            )}
           </span>
           <span className="bard-row__text">
             <strong>{track.title}</strong>
-            {track.artist && <span>{track.artist}</span>}
+            {(track.artist || track.explicit) && (
+              <span>
+                {track.explicit && <ExplicitBadge />}
+                {track.artist}
+              </span>
+            )}
           </span>
         </span>
         {showAlbum && <span className="bard-row__album">{track.album}</span>}

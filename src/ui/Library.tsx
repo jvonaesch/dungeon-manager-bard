@@ -8,8 +8,17 @@ import { showContextMenu } from './contextMenu';
 import { AppIcon, HeartIcon, MusicIcon, PinIcon } from './icons';
 import type { Nav } from './nav';
 import type { LibraryCache } from './libraryHooks';
-import { ALL_KINDS, useLists, usePlayItem, useQueueItem, type LibraryFilter, type ViewMode } from './libraryHooks';
+import {
+  ALL_KINDS,
+  SHOW_SMALL_TILES,
+  useLists,
+  usePlayItem,
+  useQueueItem,
+  type LibraryFilter,
+  type ViewMode,
+} from './libraryHooks';
 import { Segmented } from './Segmented';
+import { useMarquee } from './useMarquee';
 import { SpotifyLogin } from './SpotifyLogin';
 import { useSpotifyAuth } from './useAuth';
 
@@ -20,7 +29,6 @@ const FILTERS: { kind: LibraryFilter; label: string }[] = [
   { kind: 'all', label: 'All' },
   { kind: 'playlist', label: 'Playlists' },
   { kind: 'album', label: 'Albums' },
-  { kind: 'artist', label: 'Artists' },
 ];
 
 /** The cover of a panel: the image, or a placeholder (a heart for the liked songs). */
@@ -38,7 +46,7 @@ export function Cover({ item, round = false }: { item: LibraryItem; round?: bool
   );
 }
 
-/** A big panel: the cover and the name; the round button on the cover plays it. */
+/** A big panel: the cover, and below it the play button with the name. Nothing is drawn over the cover. */
 export function Panel({
   item,
   onOpen,
@@ -56,31 +64,39 @@ export function Panel({
   pinned?: boolean;
   onContextMenu?: (e: MouseEvent) => void;
 }) {
+  const [scrollName, hoverHandlers] = useMarquee<HTMLElement>();
   return (
-    <li className="bard-panel" onContextMenu={onContextMenu}>
-      <button type="button" className="bard-panel__open" aria-label={`Open ${item.title}`} onClick={onOpen}>
-        <Cover item={item} />
-        <strong>{item.title}</strong>
-        {item.subtitle && <span>{item.subtitle}</span>}
-      </button>
-      {pinned && (
-        <span className="bard-panel__pin bard-hex" title="Pinned" role="img" aria-label="Pinned">
-          <PinIcon filled />
-        </span>
-      )}
-      {menu && <span className="bard-panel__menu">{menu}</span>}
-      {onPlay && (
-        <span className="bard-panel__slot">
-          <button
-            type="button"
-            className="mana-button bard-panel__play"
-            aria-label={`Play ${item.title}`}
-            onClick={onPlay}
-          >
-            <AppIcon name="bard.play" />
+    <li className="bard-panel" onContextMenu={onContextMenu} {...hoverHandlers}>
+      <div className="bard-panel__open">
+        <button type="button" className="bard-panel__cover" aria-label={`Open ${item.title}`} onClick={onOpen}>
+          <Cover item={item} />
+        </button>
+        <div className="bard-panel__line">
+          {onPlay && (
+            <button
+              type="button"
+              className="mana-button bard-panel__play"
+              aria-label={`Play ${item.title}`}
+              onClick={onPlay}
+            >
+              <AppIcon name="bard.play" />
+            </button>
+          )}
+          {/* The name opens the panel by mouse; the cover button is the one in the tab order. */}
+          <button type="button" className="bard-panel__text" tabIndex={-1} onClick={onOpen}>
+            <span className="bard-panel__name">
+              <strong ref={scrollName}>{item.title}</strong>
+              {pinned && (
+                <span className="bard-panel__pin" title="Pinned" role="img" aria-label="Pinned">
+                  <PinIcon filled />
+                </span>
+              )}
+            </span>
+            {item.subtitle && <span>{item.subtitle}</span>}
           </button>
-        </span>
-      )}
+        </div>
+      </div>
+      {menu && <span className="bard-panel__menu">{menu}</span>}
     </li>
   );
 }
@@ -264,7 +280,7 @@ export function FolderView({
   );
 }
 
-/** The home of the tab: the saved playlists, albums and artists as panels. */
+/** The home of the tab: the saved playlists and albums (and the liked songs) as panels. */
 export function Library({
   p = player,
   n,
@@ -307,7 +323,7 @@ export function Library({
     return (
       <section className="bard-hero">
         <h2>Your music</h2>
-        <p>Log in with Spotify to see your playlists, albums and artists here and play them in the app.</p>
+        <p>Log in with Spotify to see your playlists and albums here and play them in the app.</p>
         <SpotifyLogin />
       </section>
     );
@@ -393,7 +409,9 @@ export function Library({
             value={view}
             choices={[
               { value: 'tiles', label: 'Big tiles', icon: <AppIcon name="bard.tiles-big" /> },
-              { value: 'small', label: 'Small tiles', icon: <AppIcon name="bard.tiles-small" /> },
+              ...(SHOW_SMALL_TILES
+                ? [{ value: 'small' as const, label: 'Small tiles', icon: <AppIcon name="bard.tiles-small" /> }]
+                : []),
               { value: 'list', label: 'List', icon: <AppIcon name="bard.rows" /> },
             ]}
             onChange={setView}

@@ -15,6 +15,8 @@ export interface Track {
    * song starts.
    */
   queued?: boolean;
+  /** Marked explicit by Spotify (shown as a badge next to the artist). */
+  explicit?: boolean;
   /** What the audio backend plays: a blob URL for local files, a `spotify:track:…` URI for Spotify. */
   url?: string;
 }

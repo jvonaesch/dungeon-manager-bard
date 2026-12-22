@@ -11,12 +11,12 @@ keeps playing while you use other tabs.
 
 ## Features
 
-- **Spotify library**: after logging in, the tab opens straight on your library: playlists, albums, followed artists
-  and Liked Songs, as big tiles, small tiles or a list, with a search field and an All / Playlists / Albums / Artists
+- **Spotify library**: after logging in, the tab opens straight on your library: playlists, saved albums and Liked
+  Songs, as big tiles, small tiles or a list, with a search field and an All / Playlists / Albums
   selector. Spotify's local files and podcast episodes are left out.
 - **Playlist, album and artist pages**: the cover and a play / pause button, then the songs (album tracks are
-  numbered). Clicking a cover enlarges it. In a narrow tab (a phone) the cover becomes a large banner with the name
-  over it, which the page scrolls up over.
+  numbered). Clicking a cover enlarges it. In a narrow tab (a phone) the cover becomes a large, centred square (at most 40 % of
+  the screen high) with the name and play button below it.
 - **Queue**: _Your queue_ (songs added with _Add to queue_, played right after the current song) and _Next up_ (the
   rest of the playlist or album). Songs can be dragged within a list or from one to the other.
 - **Pins and folders**: right-click a tile to pin it to the top (kept in Bard only, not in your Spotify account).

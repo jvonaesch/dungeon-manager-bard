@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 const { openMenu } = vi.hoisted(() => ({ openMenu: vi.fn() }));
@@ -12,6 +12,7 @@ vi.mock('@dungeon-manager/host', () => ({
 import bard from '../index';
 import { memoryStorage } from '../test/memoryStorage';
 import { createPlayer } from '../player/playerStore';
+import { loadViewMode } from './libraryHooks';
 import { BardTab } from './BardTab';
 import { formatTime } from './format';
 import { PlaybackBar } from './PlaybackBar';
@@ -150,6 +151,11 @@ describe('Music tab', () => {
       </>,
     );
     await act(() => p.playQueue([sp(1), sp(2), sp(3)]));
+    // A Spotify song playing: the bar carries the Spotify logo as a link back to Spotify.
+    expect(within(screen.getByRole('region', { name: 'Playback bar' })).getByRole('link')).toHaveAttribute(
+      'href',
+      'https://open.spotify.com/',
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Show queue' }));
     expect(n.getState().route.page).toBe('queue');
     expect(screen.getByText('Next up')).toBeInTheDocument();
@@ -251,39 +257,59 @@ describe('Music tab', () => {
     localStorage.clear();
   });
 
-  it('switches the library between big tiles, small tiles and a list, and remembers it', async () => {
+  it('switches the library between big tiles and a list (small tiles are switched off), and remembers it', async () => {
     localStorage.clear();
     signIn();
     render(<BardTab p={createPlayer(backend, memoryStorage())} n={createNav()} api={api} />);
     await screen.findByRole('button', { name: 'Open Tavern' });
     const grid = () => screen.getByRole('button', { name: 'Open Tavern' }).closest('ul')!;
     // The three view options are icons instead of text: named for screen readers, no visible words.
-    for (const name of ['Big tiles', 'Small tiles', 'List'])
+    for (const name of ['Big tiles', 'List'])
       expect(screen.getByRole('radio', { name }).closest('label')).toHaveTextContent(/^$/);
     expect(screen.getByRole('radio', { name: 'All' }).closest('label')).toHaveTextContent('All'); // the kinds keep text
     expect(grid()).not.toHaveClass('bard-grid--list');
     fireEvent.click(screen.getByRole('radio', { name: 'List' }));
     expect(grid()).toHaveClass('bard-grid--list');
-    fireEvent.click(screen.getByRole('radio', { name: 'Small tiles' }));
-    expect(grid()).toHaveClass('bard-grid--small');
-    expect(localStorage.getItem('bard.view')).toBe('small');
+    expect(localStorage.getItem('bard.view')).toBe('list');
+    expect(screen.queryByRole('radio', { name: 'Small tiles' })).toBeNull();
     fireEvent.click(screen.getByRole('radio', { name: 'Big tiles' }));
     expect(grid().className).toBe('bard-grid');
+    localStorage.setItem('bard.view', 'small'); // a choice saved while the view existed falls back to big tiles
+    expect(loadViewMode()).toBe('tiles');
     localStorage.clear();
   });
 
-  it('titles the tab Bard Spotify once logged in, and logs out in the settings only', () => {
+  it('titles the tab Bard, with the Spotify logo after it once logged in, and logs out in the settings only', () => {
     signIn();
     const n = createNav();
     render(<BardTab p={createPlayer(backend, memoryStorage())} n={n} api={api} />);
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Bard Spotify');
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Bard');
+    expect(screen.getByRole('img', { name: 'Spotify' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Log out' })).toBeNull();
     act(() => n.go({ page: 'settings' }));
     expect(screen.getByRole('button', { name: 'Log out' })).toBeInTheDocument();
     act(() => spotifyLogout());
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Bard');
+    expect(screen.queryByRole('img', { name: 'Spotify' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Log in with Spotify' })).toBeInTheDocument();
     localStorage.clear();
+  });
+
+  it('opens Spotify from its logo: the website when the app does not take the link', () => {
+    vi.useFakeTimers();
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    try {
+      signIn();
+      render(<BardTab p={createPlayer(backend, memoryStorage())} n={createNav()} api={api} />);
+      fireEvent.click(within(screen.getByRole('heading', { level: 1 })).getByRole('link'));
+      expect(open).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(2000);
+      expect(open).toHaveBeenCalledWith('https://open.spotify.com/', '_blank', 'noopener,noreferrer');
+    } finally {
+      vi.useRealTimers();
+      open.mockRestore();
+      localStorage.clear();
+    }
   });
 
   it('opens a folder like a library of its own and leaves it with back', async () => {

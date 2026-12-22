@@ -1,13 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { player, usePlayer, type Player } from '../player/playerStore';
 import type { Track } from '../player/types';
 import type { LibraryApi, LibraryItem, Page } from '../providers/spotifyLibrary';
 import { Panel } from './Library';
 import { AppIcon } from './icons';
 import { CoverPortrait } from './Portrait';
+import { SpotifyLink } from './SpotifyLink';
 import type { Nav } from './nav';
 import { TrackRow } from './TrackRow';
-import { useBannerCovered } from './useBannerCovered';
 
 interface Loaded {
   id: string;
@@ -50,8 +50,6 @@ export function Collection({ item, p = player, n, api }: { item: LibraryItem; p?
   // The button pauses while this list's own song plays, resumes it when paused, and starts the list otherwise.
   const inThis = !!current && current.provider === 'spotify' && tracks.some((t) => t.id === current.id);
   const showsPause = inThis && s.playing;
-  const head = useRef<HTMLElement>(null);
-  useBannerCovered(head);
 
   const loadMore = () => {
     if (!here || here.next === null) return;
@@ -69,17 +67,21 @@ export function Collection({ item, p = player, n, api }: { item: LibraryItem; p?
 
   return (
     <section>
-      <header className="bard-collection" ref={head}>
+      <header className="bard-collection">
         <CoverPortrait item={item} />
         <div className="bard-collection__text">
           <span className="bard-eyebrow">
             {{ liked: 'Playlist', playlist: 'Playlist', album: 'Album', artist: 'Artist' }[item.kind]}
           </span>
-          <h2>{item.title}</h2>
+          <div className="bard-collection__title">
+            <h2>{item.title}</h2>
+            <SpotifyLink height={24} label />
+          </div>
           <p className="bard-note">
             {[
               item.subtitle !== 'Playlist' && item.subtitle !== 'Artist' ? item.subtitle : '',
-              here && `${here.total} songs`,
+              // A playlist's own subtitle already says how many songs it has.
+              here && !/\bsongs?\b/.test(item.subtitle ?? '') && `${here.total} songs`,
             ]
               .filter(Boolean)
               .join(' · ')}

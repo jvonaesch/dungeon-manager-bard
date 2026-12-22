@@ -5,6 +5,7 @@ import { spotifyAuth } from '../providers/spotify';
 import { useSpotifyAuth } from './useAuth';
 import { Collection } from './Collection';
 import { AppIcon } from './icons';
+import { SpotifyLink } from './SpotifyLink';
 import { FolderView, Library } from './Library';
 import { loadViewMode, saveViewMode, type LibraryCache, type LibraryFilter, type ViewMode } from './libraryHooks';
 import { nav, useNav, type Nav } from './nav';
@@ -46,7 +47,10 @@ export function BardTab({ p = player, n = nav, api = libraryApi }: { p?: Player;
             <AppIcon name="arrow-left" />
           </button>
         ) : (
-          <h1 className="bard-title">{spotifyAuth() === 'signed-in' ? 'Bard Spotify' : 'Bard'}</h1>
+          <h1 className="bard-title">
+            <span className="bard-title__name">Bard</span>
+            {spotifyAuth() === 'signed-in' && <SpotifyLink />}
+          </h1>
         )}
         <div className="bard-nav">
           <Segmented
