@@ -1,6 +1,8 @@
 import { useSyncExternalStore } from 'react';
 import { createHtmlAudioBackend } from './engine';
+import { createSpotifyRemoteBackend } from './spotifyRemote';
 import { createSpotifyBackend } from './spotifyBackend';
+import { sdkPlayerAvailable } from './spotifyMode';
 import type { AudioBackend, Track } from './types';
 
 export type RepeatMode = 'off' | 'all' | 'one';
@@ -32,9 +34,16 @@ function loadBarEnabled(store: Pick<Storage, 'getItem'>): boolean {
 /** The bar shows while a track is loaded (playing or paused), unless it is switched off in the settings. */
 export const barVisible = (s: PlayerState): boolean => s.barEnabled && s.index >= 0;
 
-/** The audio output of a provider: Spotify has its own, everything else plays through an `<audio>` element. */
+/**
+ * The audio output of a provider: Spotify controls a Spotify device (the Web Playback SDK player only in the browser
+ * build, where DRM works), everything else plays through an `<audio>` element.
+ */
 export const backendFor = (provider: string): AudioBackend =>
-  provider === 'spotify' ? createSpotifyBackend() : createHtmlAudioBackend();
+  provider === 'spotify'
+    ? sdkPlayerAvailable()
+      ? createSpotifyBackend()
+      : createSpotifyRemoteBackend()
+    : createHtmlAudioBackend();
 
 const initial: PlayerState = {
   queue: [],
