@@ -296,11 +296,44 @@ describe('Music tab', () => {
     fireEvent.contextMenu(screen.getByRole('button', { name: 'Open Tavern' }).closest('li')!);
     const items = (openMenu.mock.calls[0] as [unknown, { label?: string; onSelect?: () => void }[]])[1];
     // Grouped by meaning (go, playback), with icons.
-    expect(items.map((i) => i.label ?? '|')).toEqual(['Open', '|', 'Play', 'Add to queue', '|', 'Pin to top']);
+    expect(items.map((i) => i.label ?? '|')).toEqual([
+      'Open',
+      '|',
+      'Play',
+      'Play next',
+      'Add to queue',
+      '|',
+      'Pin to top',
+    ]);
     expect((items as unknown as (string | { icon?: string })[]).every((i) => typeof i === 'string' || !!i.icon)).toBe(
       true,
     );
     await act(async () => items.find((i) => i.label === 'Add to queue')!.onSelect!());
+    expect(p.getState().queue.map((t) => t.id)).toEqual(['s9', 's3']);
+    expect(p.getState().index).toBe(0); // what plays keeps playing
+    localStorage.clear();
+  });
+
+  it('adds a single song to the queue from its right-click menu', async () => {
+    localStorage.clear();
+    openMenu.mockClear();
+    signIn();
+    const p = createPlayer(backend, memoryStorage());
+    await act(() => p.playQueue([sp(9)]));
+    const n = createNav();
+    render(<BardTab p={p} n={n} api={api} />);
+    await screen.findByRole('button', { name: 'Open Tavern' });
+    act(() => n.go({ page: 'collection', item: pl }));
+    fireEvent.contextMenu((await screen.findByRole('button', { name: 'Play Song 3' })).closest('li')!);
+    const [, items, label] = openMenu.mock.calls[0] as [
+      unknown,
+      { label?: string; icon?: string; onSelect?: () => void }[],
+      string,
+    ];
+    expect(label).toBe('Song 3');
+    expect(items.map((i) => i.label)).toEqual(['Play', 'Play next', 'Add to queue']);
+    expect(items.every((i) => !!i.icon)).toBe(true);
+    await act(async () => items[2].onSelect!());
     expect(p.getState().queue.map((t) => t.id)).toEqual(['s9', 's3']);
     expect(p.getState().index).toBe(0); // what plays keeps playing
     localStorage.clear();

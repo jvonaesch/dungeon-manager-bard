@@ -269,6 +269,7 @@ export function FolderView({
                 { label: 'Open', icon: 'arrow-right', onSelect: () => n.go({ page: 'collection', item }) },
                 'separator',
                 { label: 'Play', icon: 'bard.play', onSelect: () => void playItem(item) },
+                { label: 'Play next', icon: 'bard.queue-next', onSelect: () => void queueItem(item, true) },
                 { label: 'Add to queue', icon: 'bard.queue-add', onSelect: () => void queueItem(item) },
               ])
             }
@@ -374,6 +375,7 @@ export function Library({
             : [
                 'separator' as const,
                 { label: 'Play', icon: 'bard.play', onSelect: () => void playItem(item) },
+                { label: 'Play next', icon: 'bard.queue-next', onSelect: () => void queueItem(item, true) },
                 { label: 'Add to queue', icon: 'bard.queue-add', onSelect: () => void queueItem(item) },
               ]),
           'separator' as const,

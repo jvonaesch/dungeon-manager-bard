@@ -153,9 +153,10 @@ export function createPlayer(
     },
     /**
      * Adds tracks to the queue: they play after the current song and the songs queued before them, ahead of "Next up".
-     * With nothing loaded they are added at the end and the first one starts.
+     * With `next` they go to the top of the queue instead: right after the current song, before the songs queued
+     * earlier. With nothing loaded they are added at the end and the first one starts.
      */
-    enqueue(tracks: Track[]) {
+    enqueue(tracks: Track[], next = false) {
       if (!tracks.length) return;
       const added = tracks.map((t) => ({ ...t, queued: true }));
       const { queue, index } = state;
@@ -165,7 +166,7 @@ export function createPlayer(
         return;
       }
       const o = index + 1;
-      const queued = queue.slice(o).filter((t) => t.queued).length;
+      const queued = next ? 0 : queue.slice(o).filter((t) => t.queued).length;
       set({ queue: [...queue.slice(0, o + queued), ...added, ...queue.slice(o + queued)] });
     },
     toggle() {

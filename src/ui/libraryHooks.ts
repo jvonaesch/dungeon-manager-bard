@@ -53,9 +53,9 @@ export function usePlayItem(p: Player, api: LibraryApi, onError: (message: strin
   };
 }
 
-/** Adds all songs of a playlist/album panel to the end of the queue (up to 500; it starts when nothing is loaded). */
+/** Adds all songs of a playlist/album panel to the end of the queue, or with `next` to the top of it (up to 500; it starts when nothing is loaded). */
 export function useQueueItem(p: Player, api: LibraryApi, onError: (message: string) => void) {
-  return async (item: LibraryItem) => {
+  return async (item: LibraryItem, next = false) => {
     try {
       const tracks: Track[] = [];
       for (let offset: number | null = 0, pages = 0; offset !== null && pages < 10; pages++) {
@@ -63,7 +63,7 @@ export function useQueueItem(p: Player, api: LibraryApi, onError: (message: stri
         tracks.push(...page.items);
         offset = page.next;
       }
-      if (tracks.length) p.enqueue(tracks);
+      if (tracks.length) p.enqueue(tracks, next);
     } catch (e) {
       onError((e as Error).message);
     }
