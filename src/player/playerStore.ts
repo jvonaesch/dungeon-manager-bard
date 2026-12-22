@@ -267,6 +267,16 @@ export function createPlayer(
       target.splice(Math.max(0, Math.min(pos, target.length)), 0, { ...item, queued: list === 'queue' });
       set({ queue: [...queue.slice(0, o), ...queued, ...next] });
     },
+    /** Puts a new song (dragged in from a playlist) into "Your queue" or "Next up" at a position of that list. */
+    insert(track: Track, list: 'queue' | 'next', pos: number) {
+      const before = state.queue.length;
+      player.enqueue([track]);
+      // With nothing loaded the song starts instead of waiting in a list.
+      if (state.queue.length === before + 1 && state.index + 1 < state.queue.length) {
+        const at = state.queue.findLastIndex((t) => t.queued);
+        if (at > state.index) player.moveTo(at, list, pos);
+      }
+    },
     /** Removes every song of a provider from the queue (and stops when one of them plays): its account was disconnected. */
     dropProvider(provider: string) {
       const playing = state.queue[state.index]?.provider === provider;

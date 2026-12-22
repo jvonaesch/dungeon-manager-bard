@@ -11,3 +11,6 @@
 - **Playback bar on phones:** the play button is in the middle, the Spotify logo on the right (just the round icon when the bar is narrow), and the queue button disappears when there is no room.
 - **Spotify in a phone's browser** now controls your Spotify app like the Android app does, instead of failing with "Spotify did not answer".
 - **Add to queue** and **Play next** (the top of the queue, right after the current song) are in the right-click menu of every song in a playlist or album, and **Play next** also on playlist and album panels.
+- **Several Bard tabs:** Ctrl+Shift on Bard's toolbar button opens one more tab next to the first (they share the music and the account); songs can be dragged from a playlist into the queue lists, also from one tab to another.
+- **A narrow tab** hides the album of each song so the title and artist keep the room.
+- **Swipe songs on a touch screen:** right adds the song to the queue, left plays it next.

@@ -465,6 +465,67 @@ describe('Music tab', () => {
     expect(p.getState().queue.map((t) => t.id)).toEqual(['s1', 's3']);
   });
 
+  it('drops a song dragged from a playlist (maybe of another Bard tab) into the queue lists', async () => {
+    const p = createPlayer(backend, memoryStorage());
+    await act(() => p.playQueue([sp(1), sp(2), sp(3)]));
+    const n = createNav();
+    const { unmount } = render(<BardTab p={p} n={n} api={api} />);
+    act(() => n.go({ page: 'collection', item: pl }));
+    const dataTransfer = { setData: vi.fn(), effectAllowed: '', dropEffect: '' };
+    fireEvent.dragStart((await screen.findByRole('button', { name: 'Play Song 3' })).closest('li')!, { dataTransfer });
+    unmount(); // the other tab is a different component: the drag only needs the page
+    render(<QueueView p={p} />);
+    const ids = () => p.getState().queue.map((x) => x.id);
+    fireEvent.dragOver(screen.getByRole('list', { name: 'Next up' }), { dataTransfer });
+    fireEvent.drop(screen.getByRole('list', { name: 'Your queue' }), { dataTransfer });
+    expect(ids()).toEqual(['s1', 's3', 's2', 's3']);
+    expect(
+      p
+        .getState()
+        .queue.filter((x) => x.queued)
+        .map((x) => x.id),
+    ).toEqual(['s3']);
+  });
+
+  it('swipes a song right to add it to the queue and left to play it next', async () => {
+    localStorage.clear();
+    signIn();
+    const p = createPlayer(backend, memoryStorage());
+    await act(() => p.playQueue([sp(8), sp(9)]));
+    p.enqueue([sp(7)]);
+    const n = createNav();
+    render(<BardTab p={p} n={n} api={api} />);
+    act(() => n.go({ page: 'collection', item: pl }));
+    const row = (await screen.findByRole('button', { name: 'Play Song 3' })).closest('li')!;
+    const swipe = (to: number) => {
+      fireEvent.touchStart(row, { touches: [{ clientX: 100, clientY: 50 }] });
+      fireEvent.touchMove(row, { touches: [{ clientX: 100 + to, clientY: 52 }] });
+      fireEvent.touchEnd(row);
+    };
+    const ids = () => p.getState().queue.map((x) => x.id);
+    swipe(30); // too short
+    expect(ids()).toEqual(['s8', 's7', 's9']);
+    swipe(90); // right: after the songs queued before
+    expect(ids()).toEqual(['s8', 's7', 's3', 's9']);
+    swipe(-90); // left: right after the current song
+    expect(ids()).toEqual(['s8', 's3', 's7', 's3', 's9']);
+    localStorage.clear();
+  });
+
+  it('shows the shared navigation in the first Bard tab only', async () => {
+    localStorage.clear();
+    const shared = await import('./nav');
+    const p = createPlayer(backend, memoryStorage());
+    const a = render(<BardTab p={p} api={api} />);
+    const b = render(<BardTab p={p} api={api} />);
+    act(() => shared.nav.go({ page: 'queue' }));
+    expect(within(a.container).getByRole('radio', { name: 'Queue' })).toBeChecked();
+    expect(within(b.container).getByRole('radio', { name: 'Queue' })).not.toBeChecked(); // its own navigation
+    a.unmount(); // the second tab takes over the shared navigation
+    expect(within(b.container).getByRole('radio', { name: 'Queue' })).toBeChecked();
+    act(() => shared.nav.go({ page: 'library' }));
+  });
+
   it('renders the queue view alone', () => {
     render(<QueueView p={createPlayer(backend, memoryStorage())} />);
     expect(screen.queryByText(/Nothing queued/)).toBeNull(); // an empty queue shows no text
