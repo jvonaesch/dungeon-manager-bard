@@ -64,7 +64,7 @@ export function Panel({
         {item.subtitle && <span>{item.subtitle}</span>}
       </button>
       {pinned && (
-        <span className="bard-panel__pin" title="Pinned" role="img" aria-label="Pinned">
+        <span className="bard-panel__pin bard-hex" title="Pinned" role="img" aria-label="Pinned">
           <PinIcon filled />
         </span>
       )}

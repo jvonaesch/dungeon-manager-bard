@@ -119,6 +119,26 @@ describe('Music tab', () => {
     localStorage.clear();
   });
 
+  it('shows the collection button as a play or pause icon, without text', async () => {
+    localStorage.clear();
+    signIn();
+    const p = createPlayer(backend, memoryStorage());
+    render(<BardTab p={p} n={createNav()} api={api} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Open Liked Songs' }));
+    await screen.findByRole('button', { name: 'Play Song 2' });
+    const button = document.querySelector<HTMLButtonElement>('.bard-actions button')!;
+    expect(button).toHaveAccessibleName('Play');
+    expect(button).toHaveTextContent('');
+    fireEvent.click(button);
+    await act(async () => {});
+    expect(button).toHaveAccessibleName('Pause');
+    fireEvent.click(button);
+    await act(async () => {});
+    expect(p.getState().playing).toBe(false);
+    expect(button).toHaveAccessibleName('Play');
+    localStorage.clear();
+  });
+
   it('opens the queue from the playback bar and lists what is next', async () => {
     localStorage.clear();
     const p = createPlayer(backend, memoryStorage());
@@ -135,6 +155,36 @@ describe('Music tab', () => {
     expect(screen.getByText('Next up')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Remove Song 2' }));
     expect(p.getState().queue.map((t) => t.id)).toEqual(['s1', 's3']);
+  });
+
+  it('numbers the tracks of albums only, not those of playlists, liked songs or the queue', async () => {
+    localStorage.clear();
+    signIn();
+    const album = { kind: 'album' as const, id: 'a1', title: 'Alb', subtitle: '2020 · Ar' };
+    const albumApi: LibraryApi = { ...api, list: async (kind) => (kind === 'album' ? [album] : [pl]) };
+    const n = createNav();
+    render(<BardTab p={createPlayer(backend, memoryStorage())} n={n} api={albumApi} />);
+    act(() => n.go({ page: 'collection', item: album }));
+    const row = await screen.findByRole('button', { name: 'Play Song 3' });
+    expect(row.querySelector('.bard-row__digit')).toHaveTextContent('1');
+    act(() => n.go({ page: 'collection', item: pl }));
+    const plain = await screen.findByRole('button', { name: 'Play Song 3' });
+    expect(plain.querySelector('.bard-row__num')).toBeNull();
+    expect(plain.closest('li')).toHaveClass('bard-row--plain');
+    localStorage.clear();
+  });
+
+  it('shows the cover as an enlargeable portrait button on a collection page', async () => {
+    localStorage.clear();
+    signIn();
+    const n = createNav();
+    render(<BardTab p={createPlayer(backend, memoryStorage())} n={n} api={api} />);
+    act(() => n.go({ page: 'collection', item: { ...pl, image: 'https://img/x.jpg' } }));
+    const button = await screen.findByRole('button', { name: /Enlarge cover of/ });
+    expect(button).toHaveClass('portrait');
+    fireEvent.click(button);
+    expect(await screen.findByRole('button', { name: 'Close cover', hidden: true })).toBeInTheDocument();
+    localStorage.clear();
   });
 
   it('searches the library and hides the new-folder option', async () => {

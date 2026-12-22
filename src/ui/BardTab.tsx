@@ -36,7 +36,13 @@ export function BardTab({ p = player, n = nav, api = libraryApi }: { p?: Player;
     <div className="bard-tab">
       <header className="bard-head">
         {canBack ? (
-          <button type="button" className="icon-button" aria-label="Back" title="Back" onClick={() => n.back()}>
+          <button
+            type="button"
+            className="icon-button bard-hex"
+            aria-label="Back"
+            title="Back"
+            onClick={() => n.back()}
+          >
             <AppIcon name="arrow-left" />
           </button>
         ) : (

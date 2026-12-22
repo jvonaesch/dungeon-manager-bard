@@ -27,19 +27,28 @@ export function TrackRow({
 }) {
   return (
     <li
-      className={`bard-row${showAlbum ? ' bard-row--album' : ''}${className ? ` ${className}` : ''}`}
+      className={`bard-row${showAlbum ? ' bard-row--album' : ''}${number === undefined ? ' bard-row--plain' : ' bard-row--numbered'}${className ? ` ${className}` : ''}`}
       aria-current={current}
       {...rowProps}
     >
       <button type="button" className="bard-row__main" aria-label={`Play ${track.title}`} onClick={onPlay}>
-        <span className="bard-row__num">
-          <span className="bard-row__digit">{number ?? ''}</span>
-          <span className="bard-row__play">
-            <AppIcon name="bard.play" />
+        {number !== undefined && (
+          <span className="bard-row__num">
+            <span className="bard-row__digit">{number}</span>
+            <span className="bard-row__play">
+              <AppIcon name="bard.play" />
+            </span>
           </span>
-        </span>
+        )}
         <span className="bard-row__title">
-          {track.image ? <img src={track.image} alt="" width={40} height={40} /> : <span className="bard-row__art" />}
+          <span className="bard-row__cover">
+            {track.image ? <img src={track.image} alt="" width={48} height={48} /> : <span className="bard-row__art" />}
+            {number === undefined && (
+              <span className="bard-row__play">
+                <AppIcon name="bard.play" />
+              </span>
+            )}
+          </span>
           <span className="bard-row__text">
             <strong>{track.title}</strong>
             {track.artist && <span>{track.artist}</span>}

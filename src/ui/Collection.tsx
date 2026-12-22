@@ -1,10 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { player, usePlayer, type Player } from '../player/playerStore';
 import type { Track } from '../player/types';
 import type { LibraryApi, LibraryItem, Page } from '../providers/spotifyLibrary';
-import { Cover, Panel } from './Library';
+import { Panel } from './Library';
+import { AppIcon } from './icons';
+import { CoverPortrait } from './Portrait';
 import type { Nav } from './nav';
 import { TrackRow } from './TrackRow';
+import { useBannerCovered } from './useBannerCovered';
 
 interface Loaded {
   id: string;
@@ -44,6 +47,11 @@ export function Collection({ item, p = player, n, api }: { item: LibraryItem; p?
   const error = failed?.key === key ? failed.message : '';
   const current = s.queue[s.index];
   const showAlbum = item.kind !== 'album';
+  // The button pauses while this list's own song plays, resumes it when paused, and starts the list otherwise.
+  const inThis = !!current && current.provider === 'spotify' && tracks.some((t) => t.id === current.id);
+  const showsPause = inThis && s.playing;
+  const head = useRef<HTMLElement>(null);
+  useBannerCovered(head);
 
   const loadMore = () => {
     if (!here || here.next === null) return;
@@ -61,8 +69,8 @@ export function Collection({ item, p = player, n, api }: { item: LibraryItem; p?
 
   return (
     <section>
-      <header className="bard-collection">
-        <Cover item={item} />
+      <header className="bard-collection" ref={head}>
+        <CoverPortrait item={item} />
         <div className="bard-collection__text">
           <span className="bard-eyebrow">
             {{ liked: 'Playlist', playlist: 'Playlist', album: 'Album', artist: 'Artist' }[item.kind]}
@@ -80,11 +88,13 @@ export function Collection({ item, p = player, n, api }: { item: LibraryItem; p?
             <div className="bard-actions">
               <button
                 type="button"
-                className="mana-button"
+                className="mana-button bard-bar__play"
                 disabled={tracks.length === 0}
-                onClick={() => void p.playQueue(tracks, 0)}
+                title={showsPause ? 'Pause' : 'Play'}
+                aria-label={showsPause ? 'Pause' : 'Play'}
+                onClick={() => (inThis ? p.toggle() : void p.playQueue(tracks, 0))}
               >
-                Play
+                <AppIcon name={showsPause ? 'bard.pause' : 'bard.play'} />
               </button>
             </div>
           )}
@@ -112,7 +122,7 @@ export function Collection({ item, p = player, n, api }: { item: LibraryItem; p?
               <TrackRow
                 key={`${t.id}:${i}`}
                 track={t}
-                number={i + 1}
+                number={item.kind === 'album' ? i + 1 : undefined}
                 showAlbum={showAlbum}
                 current={current?.provider === 'spotify' && current.id === t.id}
                 onPlay={() => void p.playQueue(tracks, i)}

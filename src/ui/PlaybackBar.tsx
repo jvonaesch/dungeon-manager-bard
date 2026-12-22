@@ -27,7 +27,7 @@ export function PlaybackBar({ p = player, n = nav }: { p?: Player; n?: Nav }) {
         <div className="bard-bar__controls">
           <button
             type="button"
-            className="icon-button"
+            className="icon-button bard-hex"
             title={`Repeat: ${s.repeat}`}
             aria-label={`Repeat: ${s.repeat}`}
             aria-pressed={s.repeat !== 'off'}
@@ -38,7 +38,7 @@ export function PlaybackBar({ p = player, n = nav }: { p?: Player; n?: Nav }) {
           </button>
           <button
             type="button"
-            className="icon-button"
+            className="icon-button bard-hex"
             title="Previous"
             aria-label="Previous"
             onClick={() => p.previous()}
@@ -54,10 +54,22 @@ export function PlaybackBar({ p = player, n = nav }: { p?: Player; n?: Nav }) {
           >
             <AppIcon name={s.playing ? 'bard.pause' : 'bard.play'} />
           </button>
-          <button type="button" className="icon-button" title="Next" aria-label="Next" onClick={() => p.next()}>
+          <button
+            type="button"
+            className="icon-button bard-hex"
+            title="Next"
+            aria-label="Next"
+            onClick={() => p.next()}
+          >
             <AppIcon name="skip-forward" />
           </button>
-          <button type="button" className="icon-button" title="Stop" aria-label="Stop" onClick={() => p.stop()}>
+          <button
+            type="button"
+            className="icon-button bard-hex"
+            title="Stop"
+            aria-label="Stop"
+            onClick={() => p.stop()}
+          >
             <AppIcon name="stop" />
           </button>
         </div>
@@ -78,7 +90,7 @@ export function PlaybackBar({ p = player, n = nav }: { p?: Player; n?: Nav }) {
       <div className="bard-bar__side">
         <button
           type="button"
-          className="icon-button"
+          className="icon-button bard-hex"
           title="Show queue"
           aria-label="Show queue"
           aria-pressed={route.page === 'queue'}

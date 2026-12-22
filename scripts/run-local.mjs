@@ -186,6 +186,37 @@ process.on('SIGINT', () => {
   process.exit(0);
 });
 process.on('SIGTERM', stop);
+
+// Keys in this terminal: r rebuilds Bard now (the page reloads with it), q quits, h lists them.
+// Files are also rebuilt on save; the keys are for when you want to force it.
+if (process.stdin.isTTY) {
+  let building = false;
+  const rebuild = () => {
+    if (building) return;
+    building = true;
+    console.log('\n[bard] Rebuilding…');
+    const b = spawn('npx', ['vite', 'build', '--bypass-lock', '--logLevel', 'warn'], {
+      cwd: root,
+      stdio: 'inherit',
+      shell: win,
+    });
+    b.on('exit', (code) => {
+      building = false;
+      console.log(code === 0 ? '[bard] Rebuilt, reloading the page.' : '[bard] Build failed.');
+    });
+  };
+  process.stdin.setRawMode(true);
+  process.stdin.resume();
+  process.stdin.setEncoding('utf8');
+  process.stdin.on('data', (key) => {
+    if (key === '\u0003' || key === 'q') {
+      stop();
+      process.exit(0);
+    } else if (key === 'r') rebuild();
+    else if (key === 'h') console.log('\n  r  rebuild Bard and reload the page\n  q  quit (or Ctrl+C)\n');
+  });
+  console.log('Press r to rebuild now, q to quit, h for help.');
+}
 server.on('exit', (code) => {
   stop();
   process.exit(code ?? 0);

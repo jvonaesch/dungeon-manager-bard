@@ -69,7 +69,6 @@ export function QueueView({ p = player }: { p?: Player }) {
               <TrackRow
                 key={`${track.id}:${at}`}
                 track={track}
-                number={j + 1}
                 current={false}
                 className={`bard-row--draggable${drag?.from === at ? ' bard-row--dragging' : ''}${target ? ' bard-row--drop-above' : ''}`}
                 rowProps={{
@@ -88,7 +87,7 @@ export function QueueView({ p = player }: { p?: Player }) {
                 trailing={
                   <button
                     type="button"
-                    className="icon-button bard-row__remove"
+                    className="icon-button bard-hex bard-row__remove"
                     aria-label={`Remove ${track.title}`}
                     title="Remove"
                     onClick={() => p.removeAt(at)}

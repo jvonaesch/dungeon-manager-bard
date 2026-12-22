@@ -3,6 +3,8 @@
 
 /* The host's wrapper has no height of its own: give it the panel's, so that the tab (and only the tab) scrolls. */
 .extension-view:has(> .bard-tab) {
+  /* The tab's own width (not the window's) decides when the narrow layout applies. */
+  container: bard / inline-size;
   height: 100%;
   min-height: 0;
   display: flex;
@@ -170,13 +172,12 @@
   pointer-events: auto;
   justify-content: center;
   width: 40px;
-  height: 40px;
-  padding: 0;
   opacity: 0;
   transform: translateY(6px);
   transition:
     opacity var(--duration, 120ms) var(--ease, ease),
-    transform var(--duration, 120ms) var(--ease, ease);
+    transform var(--duration, 120ms) var(--ease, ease),
+    filter var(--duration, 120ms) var(--ease, ease);
 }
 .bard-panel:hover .bard-panel__play,
 .bard-panel:focus-within .bard-panel__play {
@@ -202,8 +203,7 @@
   inset: 8px 8px auto;
 }
 .bard-grid--small .bard-panel__play {
-  width: 30px;
-  height: 30px;
+  width: 32px;
   right: 4px;
   bottom: 4px;
 }
@@ -252,8 +252,8 @@
 }
 .bard-grid--list .bard-panel__play {
   inset: 0;
-  width: 100%;
-  height: 100%;
+  margin: auto;
+  width: 30px;
   transform: none;
 }
 .bard-grid--list .bard-panel__pin {
@@ -366,9 +366,23 @@
   gap: 28px;
   margin-bottom: 28px;
 }
-.bard-collection .bard-cover {
+.bard-collection .bard-collection__portrait {
   flex: none;
   width: clamp(140px, 22vw, 224px);
+  height: auto;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  overflow: visible;
+}
+.bard-collection .bard-cover {
+  width: 100%;
+}
+.bard-collection .bard-collection__portrait:focus-visible {
+  outline: var(--focus-width, 2px) solid var(--color-focus);
+  outline-offset: 2px;
 }
 .bard-collection__text {
   display: flex;
@@ -406,11 +420,11 @@
 .bard-row__main {
   display: grid;
   flex: 1;
-  grid-template-columns: 36px minmax(0, 1fr) 64px;
+  grid-template-columns: minmax(0, 1fr) 64px;
   align-items: center;
   gap: 16px;
   min-width: 0;
-  padding: 6px 12px;
+  padding: 2px 12px 2px 0;
   border: 0;
   background: transparent;
   color: var(--color-text);
@@ -418,8 +432,16 @@
   text-align: left;
   cursor: pointer;
 }
-.bard-row--album .bard-row__main {
-  grid-template-columns: 36px minmax(0, 3fr) minmax(0, 2fr) 64px;
+/* Album tracks have a number (narrow column); playlist and queue rows have none. */
+.bard-row--numbered .bard-row__main {
+  grid-template-columns: 22px minmax(0, 1fr) 64px;
+  gap: 12px;
+}
+.bard-row--album.bard-row--plain .bard-row__main {
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) 64px;
+}
+.bard-row--album.bard-row--numbered .bard-row__main {
+  grid-template-columns: 22px minmax(0, 3fr) minmax(0, 2fr) 64px;
 }
 .bard-row__main:focus-visible {
   outline: var(--focus-width, 2px) solid var(--color-focus);
@@ -449,14 +471,35 @@
 .bard-row__title {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   min-width: 0;
+}
+.bard-row__cover {
+  position: relative;
+  display: block;
+  flex: none;
+  width: 48px;
+  height: 48px;
+}
+/* Rows without a number show the play icon on the cover while hovered. */
+.bard-row__cover .bard-row__play {
+  position: absolute;
+  inset: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: calc(var(--radius) - 2px);
+  background: rgb(0 0 0 / 0.55);
+  color: #fff;
+}
+.bard-row__main:hover .bard-row__cover .bard-row__play,
+.bard-row__main:focus-visible .bard-row__cover .bard-row__play {
+  display: inline-flex;
 }
 .bard-row__title img,
 .bard-row__art {
   flex: none;
-  width: 40px;
-  height: 40px;
+  width: 48px;
+  height: 48px;
   border-radius: calc(var(--radius) - 2px);
   background: var(--color-surface-raised);
   object-fit: cover;
@@ -628,11 +671,154 @@
 .bard-bar__side .icon-button[aria-pressed='true'] {
   color: var(--color-mana-1);
 }
-.bard-bar__play {
+/* Every play button is a `.mana-button` (same colours, border, glow, press and focus behaviour) in the shape of a
+   regular hexagon with rounded corners and a point up and down (width = height x 0.866). The host button's box can't
+   be rounded like that, so its border and fill are drawn by two masked layers behind the icon (an SVG hexagon with a
+   round-joined stroke: the border ring, and the gradient fill inset by the border width), and its glow, press and
+   focus effects are re-made as `drop-shadow`s, which follow the shape. */
+.bard-bar__play,
+.bard-panel__play {
+  --bard-hex: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 115.47'%3E%3Cpolygon points='50,6.9 94,32.3 94,83.1 50,108.5 6,83.1 6,32.3' fill='black' stroke='black' stroke-width='12' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --bard-hex-border: calc(var(--stroke) * 1.5);
+  isolation: isolate;
   justify-content: center;
-  width: 38px;
-  height: 38px;
+  height: auto;
+  aspect-ratio: 0.866;
   padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.bard-bar__play::before,
+.bard-bar__play::after,
+.bard-panel__play::before,
+.bard-panel__play::after,
+.bard-hex::before,
+.bard-hex::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  -webkit-mask: var(--bard-hex) center / 100% 100% no-repeat;
+  mask: var(--bard-hex) center / 100% 100% no-repeat;
+}
+.bard-bar__play::before,
+.bard-panel__play::before,
+.bard-hex::before {
+  inset: 0;
+  background: var(--hex-edge, color-mix(in srgb, var(--color-mana-1) 70%, white));
+}
+.bard-bar__play::after,
+.bard-panel__play::after,
+.bard-hex::after {
+  inset: var(--bard-hex-border);
+  background: var(
+    --hex-fill,
+    linear-gradient(135deg, var(--color-mana-1), color-mix(in srgb, var(--color-mana-1) 75%, var(--color-mana-2)))
+  );
+}
+/* Quieter buttons (icon buttons, like the host's secondary buttons): the same hexagon, framed with the host's
+   secondary-button border and raised fill, the frame turning mana-coloured on hover, with no glow. */
+.icon-button.bard-hex {
+  --bard-hex: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 115.47'%3E%3Cpolygon points='50,6.9 94,32.3 94,83.1 50,108.5 6,83.1 6,32.3' fill='black' stroke='black' stroke-width='12' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --bard-hex-border: var(--stroke);
+  --hex-edge: var(--color-border-strong);
+  --hex-fill: var(--color-surface-raised);
+  position: relative;
+  isolation: isolate;
+  width: 30px;
+  height: auto;
+  aspect-ratio: 0.866;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--color-text-strong);
+}
+.icon-button.bard-hex:hover:not(:disabled),
+.icon-button.bard-hex[aria-pressed='true'] {
+  --hex-edge: var(--color-mana-1);
+  background: none;
+}
+.icon-button.bard-hex:focus-visible {
+  outline: none;
+  filter: drop-shadow(0 0 1px var(--color-focus)) drop-shadow(0 0 2px var(--color-focus));
+}
+/* Hover: the hexagon turns 60 degrees (it looks the same afterwards, so it reads as one spin) and turns back when
+   the pointer leaves. Only the shape turns, not the icon. The easing is a damped spring: it starts slowly (inertia),
+   overshoots a little and settles back. Not with reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion='reduced']) :is(.bard-bar__play, .bard-panel__play, .bard-hex)::before,
+  :root:not([data-motion='reduced']) :is(.bard-bar__play, .bard-panel__play, .bard-hex)::after {
+    transition: transform 700ms cubic-bezier(0.5, 0, 0.3, 1.5);
+    transition-timing-function: linear(
+      0,
+      0.01 4%,
+      0.05 8%,
+      0.16 13%,
+      0.36 18%,
+      0.62 23%,
+      0.88 28%,
+      1.06 33%,
+      1.12 38%,
+      1.1 43%,
+      1.03 50%,
+      0.98 58%,
+      0.985 66%,
+      1.003 78%,
+      1
+    );
+  }
+  :root:not([data-motion='reduced']) :is(.bard-bar__play, .bard-panel__play, .bard-hex):hover:not(:disabled)::before,
+  :root:not([data-motion='reduced']) :is(.bard-bar__play, .bard-panel__play, .bard-hex):hover:not(:disabled)::after {
+    transform: rotate(60deg);
+  }
+}
+/* The host's hover and press rules (inside its motion media query) are more specific than a plain class, so these
+   repeat their selector's shape to win: otherwise its square box-shadow ring shows around the hexagon. */
+:root .bard-bar__play.mana-button:hover:not(:disabled),
+:root .bard-panel__play.mana-button:hover:not(:disabled),
+:root:not([data-motion='reduced']) .bard-bar__play.mana-button:hover:not(:disabled),
+:root:not([data-motion='reduced']) .bard-panel__play.mana-button:hover:not(:disabled) {
+  box-shadow: none;
+  filter: brightness(1.12) saturate(1.15) drop-shadow(0 0 3px var(--color-mana-soft))
+    drop-shadow(0 0 9px color-mix(in srgb, var(--color-mana-1) 55%, transparent));
+}
+:root .bard-bar__play.mana-button:active:not(:disabled),
+:root .bard-panel__play.mana-button:active:not(:disabled),
+:root:not([data-motion='reduced']) .bard-bar__play.mana-button:active:not(:disabled),
+:root:not([data-motion='reduced']) .bard-panel__play.mana-button:active:not(:disabled) {
+  box-shadow: none;
+  filter: brightness(0.92) drop-shadow(0 0 2px var(--color-mana-soft));
+}
+.bard-bar__play.mana-button:focus-visible,
+.bard-panel__play.mana-button:focus-visible {
+  outline: none;
+  box-shadow: none;
+  filter: drop-shadow(0 0 1px var(--color-focus)) drop-shadow(0 0 2px var(--color-focus));
+}
+.bard-bar__play:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.bard-bar__play {
+  position: relative;
+  width: 38px;
+}
+/* The pin badge on pinned panels: the same framed hexagon, as a plain badge (it takes no clicks, so it doesn't turn). */
+.bard-panel__pin.bard-hex {
+  --bard-hex: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 115.47'%3E%3Cpolygon points='50,6.9 94,32.3 94,83.1 50,108.5 6,83.1 6,32.3' fill='black' stroke='black' stroke-width='12' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --bard-hex-border: var(--stroke);
+  --hex-edge: var(--color-border-strong);
+  --hex-fill: var(--color-surface-raised);
+  isolation: isolate;
+  width: 28px;
+  height: auto;
+  aspect-ratio: 0.866;
+  border-radius: 0;
+  background: none;
+}
+.bard-grid--small .bard-panel__pin.bard-hex {
+  width: 26px;
 }
 .bard-bar__seek {
   display: flex;
@@ -703,16 +889,91 @@
     display: none;
   }
 
-  /* Tracks: a narrow number column, so the titles keep the room. */
-  .bard-row__main {
-    grid-template-columns: 22px minmax(0, 1fr) 40px;
+  /* Tracks: no numbers on a phone, so the titles keep the room. */
+  .bard-row__main,
+  .bard-row--numbered .bard-row__main {
+    grid-template-columns: minmax(0, 1fr) 40px;
     gap: 10px;
-    padding: 6px 8px;
+    padding: 2px 8px 2px 0;
   }
-  .bard-row--album .bard-row__main {
-    grid-template-columns: 22px minmax(0, 3fr) minmax(0, 2fr) 40px;
+  .bard-row--album.bard-row--plain .bard-row__main,
+  .bard-row--album.bard-row--numbered .bard-row__main {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) 40px;
   }
   .bard-row__num {
-    font-size: 0.8em;
+    display: none;
+  }
+}
+
+/* ---- A narrow tab: the collection's cover becomes a banner (like the stat sheet's portrait on a phone) ----
+   Full width, square (at most 40 % of the screen high, like the stat sheet's), lightly dimmed, with the name and the play button over it.
+   The picture stays in the part still visible while the page scrolls up over it (--banner-covered, see Portrait.tsx). */
+@container bard (width < 600px) {
+  /* The banner starts at the very top of the tab; the back button and the page selector float over it. */
+  .bard-tab:has(.bard-collection) {
+    position: relative;
+    padding-top: 0;
+  }
+  .bard-tab:has(.bard-collection) > .bard-head {
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: 2;
+    margin: 0;
+    padding: 12px 24px;
+  }
+  .bard-tab:has(.bard-collection) > .bard-head .segmented {
+    background: color-mix(in srgb, var(--color-surface) 78%, transparent);
+    backdrop-filter: blur(6px);
+  }
+  .bard-collection {
+    position: relative;
+    display: block;
+    margin: 0 -24px 20px;
+  }
+  .bard-collection .bard-collection__portrait {
+    display: block;
+    position: relative;
+    width: 100%;
+    height: min(100cqw, 40dvh);
+    aspect-ratio: auto;
+    border-radius: 0;
+    overflow: hidden;
+  }
+  .bard-collection .bard-collection__portrait .bard-cover {
+    position: absolute;
+    top: var(--banner-covered, 0px);
+    left: 0;
+    width: 100%;
+    height: calc(100% - var(--banner-covered, 0px));
+    aspect-ratio: auto;
+    border-radius: 0;
+  }
+  .bard-collection .bard-collection__portrait::after {
+    content: '';
+    position: absolute;
+    inset: var(--banner-covered, 0px) 0 0;
+    background:
+      linear-gradient(to top, rgb(10 14 20 / 0.7), rgb(10 14 20 / 0.2) 70%),
+      linear-gradient(to bottom, rgb(10 14 20 / 0.45), transparent 35%);
+    pointer-events: none;
+  }
+  .bard-collection__text {
+    position: absolute;
+    inset: auto 0 0;
+    padding: 16px 24px;
+    color: #fff;
+    pointer-events: none;
+  }
+  .bard-collection__text h2,
+  .bard-collection__text .bard-eyebrow,
+  .bard-collection__text .bard-note {
+    color: #fff;
+    text-shadow: 0 1px 6px rgb(0 0 0 / 0.5);
+  }
+  .bard-collection__text .bard-note {
+    opacity: 0.85;
+  }
+  .bard-collection__text .bard-actions {
+    pointer-events: auto;
   }
 }
