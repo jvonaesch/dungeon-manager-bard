@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { openMenu } = vi.hoisted(() => ({ openMenu: vi.fn() }));
 vi.mock('@dungeon-manager/host', () => ({
@@ -414,5 +414,53 @@ describe('Music tab', () => {
   it('renders the queue view alone', () => {
     render(<QueueView p={createPlayer(backend, memoryStorage())} />);
     expect(screen.queryByText(/Nothing queued/)).toBeNull(); // an empty queue shows no text
+  });
+});
+
+describe('a narrow playback bar', () => {
+  const spotifyTrack = { ...track, provider: 'spotify', url: 'spotify:track:t', image: 'https://i.example/c.jpg' };
+  const widths: Array<(w: number) => void> = [];
+  beforeEach(() => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(cb: ResizeObserverCallback) {
+          widths.push((w) => cb([{ contentRect: { width: w } } as ResizeObserverEntry], this as never));
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    widths.length = 0;
+  });
+
+  async function bar() {
+    const p = createPlayer(backend, memoryStorage());
+    render(<PlaybackBar p={p} n={createNav()} />);
+    await act(() => p.playQueue([spotifyTrack]));
+    return screen.getByRole('region', { name: 'Playback bar' });
+  }
+  const resize = (w: number) => act(() => widths.forEach((f) => f(w)));
+
+  it('keeps the cover and the full Spotify logo while there is room, drops the cover first, then rounds the logo', async () => {
+    const region = await bar();
+    resize(900);
+    expect(region).not.toHaveClass('bard-bar--no-cover');
+    expect(region.querySelector('svg[viewBox="0 0 823.46 225.25"]')).not.toBeNull();
+    resize(420);
+    expect(region).toHaveClass('bard-bar--no-cover');
+    expect(region.querySelector('svg[viewBox="0 0 823.46 225.25"]')).not.toBeNull();
+    resize(360);
+    expect(region).toHaveClass('bard-bar--no-cover');
+    expect(region.querySelector('svg[viewBox="0 0 823.46 225.25"]')).toBeNull();
+    expect(region.querySelector('.bard-spotify-link--icon svg[viewBox="0 0 236.05 225.25"]')).not.toBeNull();
+  });
+
+  it('paints the strip around the bar like the bar, so it reaches the bottom edge', async () => {
+    await bar();
+    expect(document.documentElement.style.getPropertyValue('--bard-shell-bg')).not.toBe('');
   });
 });

@@ -44,6 +44,7 @@ _Log in with Spotify_ in the tab (`ui/SpotifyLogin.tsx`, `providers/spotify.ts`)
 - **Errors** (`describeSpotifyError`): 400, 401 (log in again), 403 (above; `PREMIUM_REQUIRED` says playback control needs Premium), 404 (`NO_ACTIVE_DEVICE` says to open Spotify on a device), 429 (above) and 5xx get a clear message.
 - **Terms** (Spotify's Developer Terms, Design guidelines):
   - **Consent.** Before the first login the user reads and accepts Bard's terms of use (the minimum terms of section V.11) and privacy notice (V.12) (`ui/Legal.tsx`, `providers/consent.ts`, remembered as `bard.consent`; `startLogin` refuses without it; raise `CONSENT_VERSION` after changing the text so users accept again). The terms say outright that the developer takes no responsibility for damage caused by the software. The wording is a draft: have it checked before Bard is passed on widely. Contact is the repository's issue page.
+  - **Public pages.** The same terms and privacy text is published with GitHub Pages from `docs/` (`index.md`, `terms.md`, `privacy.md`, `_config.yml`; settings: _Pages > Deploy from a branch > `main` > `/docs`_), at `https://jvonaesch.github.io/dungeon-manager-bard/terms/` and `/privacy/`, and linked from the in-app notice (`ui/Legal.tsx`). Change both together (a test checks the key statements); the contact is the repository's issue page.
   - **Disconnect and deletion.** _Log out_ (`providers/disconnect.ts`) deletes everything that came from the account at once (limit: five days): the tokens, the playback device, the pins, which playlist is in which folder (the folders themselves are the user's own and stay), and the Spotify songs in the queue. It also points to spotify.com/account/apps to remove Bard's access. Bard has no server.
   - **Storing content.** Metadata and cover art are only held in memory while shown; nothing of the library is saved, only ids (pins, folders). Spotify content is never used to train or feed an AI model, and Bard is not developed with it fed into AI tools.
   - **Branding.** Logo, attribution, artwork and the link to Spotify: see `ui/SpotifyLink.tsx` and the design guidelines.
@@ -91,3 +92,8 @@ A release always carries the plain `bard-<version>.dmext` file (Release workflow
 ## Not built yet
 
 Spotify login and playback in the desktop app, queue and shuffle controls for Spotify, Deezer and YouTube (left out for now: Deezer may no longer register apps, YouTube needs Google sign-in and the IFrame Player API), folder import, saved playlists, persistence of the queue, media session (system media keys).
+
+## Narrow places
+
+- **Playback bar** (`ui/PlaybackBar.tsx`, widths measured with `ui/useWidth.ts`): below 440 px the cover is left out first, below 380 px the Spotify logo becomes its round icon (`SpotifyLink icon`). The strip the host puts around the bar is painted like the bar (`--bard-shell-bg`, set while the bar shows), so the bar reaches the bottom edge of the screen even where the host adds space under it (the gesture area on Android); whether that space is the host's `env(safe-area-inset-bottom)` padding was not verified on a device.
+- **Tab header** (`.bard-title`): when "Bard" and the Spotify logo do not fit side by side (under 11 rem), only the logo shows.

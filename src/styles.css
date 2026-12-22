@@ -1145,3 +1145,27 @@
     display: none;
   }
 }
+
+/* ---- Narrow places ---- */
+/* In the tab's header the title "Bard" gives way to the Spotify logo when there is no room for both. */
+.bard-title {
+  container: bardtitle / inline-size;
+}
+@container bardtitle (width < 11rem) {
+  .bard-title__name {
+    display: none;
+  }
+}
+/* A narrow bar leaves out the cover first (PlaybackBar.tsx), then the Spotify logo becomes the round icon. */
+.bard-bar--no-cover .bard-bar__track img,
+.bard-bar--no-cover .bard-bar__art {
+  display: none;
+}
+.bard-spotify-link--icon {
+  padding: 6px;
+}
+/* The strip the host puts around the bar may add space under it (the gesture bar): paint it like the bar so the bar
+   reaches the bottom edge of the screen. */
+.extension-shell:has(> .bard-bar) {
+  background: var(--bard-shell-bg, var(--color-surface));
+}

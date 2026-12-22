@@ -1,4 +1,7 @@
 export const CONTACT_URL = 'https://github.com/jvonaesch/dungeon-manager-bard/issues';
+/** The same texts as web pages (GitHub Pages, `docs/`). */
+export const TERMS_URL = 'https://jvonaesch.github.io/dungeon-manager-bard/terms/';
+export const PRIVACY_URL = 'https://jvonaesch.github.io/dungeon-manager-bard/privacy/';
 
 /**
  * Bard's end user terms and privacy notice, shown (and accepted) before the first Spotify login. They carry the minimum
@@ -8,6 +11,17 @@ export const CONTACT_URL = 'https://github.com/jvonaesch/dungeon-manager-bard/is
 export function Legal() {
   return (
     <div className="bard-legal">
+      <p>
+        Also published as web pages:{' '}
+        <a href={TERMS_URL} target="_blank" rel="noreferrer">
+          terms of use
+        </a>{' '}
+        and{' '}
+        <a href={PRIVACY_URL} target="_blank" rel="noreferrer">
+          privacy notice
+        </a>
+        .
+      </p>
       <h4>Terms of use</h4>
       <ul>
         <li>

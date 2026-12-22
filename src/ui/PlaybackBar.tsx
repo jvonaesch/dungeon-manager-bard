@@ -1,13 +1,18 @@
-import type { CSSProperties } from 'react';
+import { useEffect, type CSSProperties } from 'react';
 import { openExtensionView } from '@dungeon-manager/host';
 import { barVisible, player, usePlayer, type Player } from '../player/playerStore';
 import { BARD_VIEW } from '../view';
 import { formatTime } from './format';
 import { useArtworkColor } from './artworkColor';
 import { useMarquee } from './useMarquee';
+import { useWidth } from './useWidth';
 import { AppIcon, ExplicitBadge } from './icons';
 import { nav, useNav, type Nav } from './nav';
 import { SpotifyLink } from './SpotifyLink';
+
+/** Bar widths (CSS pixels) below which the cover is left out, and then the Spotify logo shrinks to its round icon. */
+const NO_COVER_BELOW = 440;
+const ROUND_LOGO_BELOW = 380;
 
 /**
  * The bar across the bottom of the whole window (a shell slot), shown while a track is loaded (switch it off in the
@@ -21,10 +26,26 @@ export function PlaybackBar({ p = player, n = nav }: { p?: Player; n?: Nav }) {
   // Spotify's guidelines: a playing view takes its background from the artwork (Spotify black when that fails).
   const artwork = useArtworkColor(spotify ? track?.image : undefined);
   const [scrollError, errorHover] = useMarquee<HTMLElement>();
+  const [barRef, width] = useWidth<HTMLDivElement>();
+  // A narrow bar gives up things in turn to leave room for the title: first the cover, then the Spotify wordmark.
+  const noCover = width > 0 && width < NO_COVER_BELOW;
+  const roundLogo = width > 0 && width < ROUND_LOGO_BELOW;
+  const visible = barVisible(s);
+  // The strip around the bar (the host's, which may add padding under it) is painted like the bar, so the bar reaches the
+  // bottom edge of the screen whatever the strip adds below it.
+  useEffect(() => {
+    if (!visible) return;
+    const root = document.documentElement;
+    root.style.setProperty('--bard-shell-bg', spotify ? artwork : 'var(--color-surface)');
+    return () => {
+      root.style.removeProperty('--bard-shell-bg');
+    };
+  }, [visible, spotify, artwork]);
   if (!barVisible(s)) return null;
   return (
     <div
-      className={`bard-bar${spotify ? ' bard-bar--spotify' : ''}`}
+      ref={barRef}
+      className={`bard-bar${spotify ? ' bard-bar--spotify' : ''}${noCover ? ' bard-bar--no-cover' : ''}`}
       style={spotify ? ({ '--bard-bar-bg': artwork } as CSSProperties) : undefined}
       role="region"
       aria-label="Playback bar"
@@ -110,7 +131,7 @@ export function PlaybackBar({ p = player, n = nav }: { p?: Player; n?: Nav }) {
       </div>
       <div className="bard-bar__side">
         {/* Spotify's guidelines: playing views attribute the content with the logo, linking back to Spotify. */}
-        {spotify && <SpotifyLink height={24} cover={artwork} />}
+        {spotify && <SpotifyLink height={24} cover={artwork} icon={roundLogo} />}
         <button
           type="button"
           className="icon-button bard-hex"
