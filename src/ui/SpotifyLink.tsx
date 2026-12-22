@@ -1,3 +1,5 @@
+import type { CSSProperties } from 'react';
+import { spotifyScheme } from './artworkColor';
 import { SpotifyIcon, SpotifyLogo } from './icons';
 import { openSpotify, SPOTIFY_WEB } from './openSpotify';
 
@@ -6,7 +8,17 @@ import { openSpotify, SPOTIFY_WEB } from './openSpotify';
  * that says OPEN SPOTIFY (one of the texts Spotify's design guidelines allow for a link to an installed app) next to
  * just the round icon, without the wordmark.
  */
-export function SpotifyLink({ height, label = false }: { height?: number; label?: boolean }) {
+export function SpotifyLink({
+  height,
+  label = false,
+  cover,
+}: {
+  height?: number;
+  label?: boolean;
+  /** The colour the pill sits on: Spotify black with white, flipped to white with black when it is bright. */
+  cover?: string;
+}) {
+  const scheme = cover ? spotifyScheme(cover) : undefined;
   return (
     <a
       className={`bard-spotify-link${label ? ' bard-spotify-link--label' : ''}`}
@@ -14,6 +26,7 @@ export function SpotifyLink({ height, label = false }: { height?: number; label?
       target="_blank"
       rel="noopener noreferrer"
       title="Open Spotify"
+      style={scheme ? ({ '--spotify-bg': scheme.bg, '--spotify-fg': scheme.fg } as CSSProperties) : undefined}
       onClick={(e) => {
         e.preventDefault();
         openSpotify();

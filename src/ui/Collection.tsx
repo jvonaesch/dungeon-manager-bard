@@ -6,6 +6,7 @@ import { Panel } from './Library';
 import { AppIcon } from './icons';
 import { CoverPortrait } from './Portrait';
 import { SpotifyLink } from './SpotifyLink';
+import { useCoverColor } from './artworkColor';
 import type { Nav } from './nav';
 import { TrackRow } from './TrackRow';
 
@@ -47,6 +48,7 @@ export function Collection({ item, p = player, n, api }: { item: LibraryItem; p?
   const error = failed?.key === key ? failed.message : '';
   const current = s.queue[s.index];
   const showAlbum = item.kind !== 'album';
+  const coverColor = useCoverColor(item.image);
   // The button pauses while this list's own song plays, resumes it when paused, and starts the list otherwise.
   const inThis = !!current && current.provider === 'spotify' && tracks.some((t) => t.id === current.id);
   const showsPause = inThis && s.playing;
@@ -75,7 +77,7 @@ export function Collection({ item, p = player, n, api }: { item: LibraryItem; p?
           </span>
           <div className="bard-collection__title">
             <h2>{item.title}</h2>
-            <SpotifyLink height={24} label />
+            <SpotifyLink height={24} label cover={coverColor} />
           </div>
           <p className="bard-note">
             {[

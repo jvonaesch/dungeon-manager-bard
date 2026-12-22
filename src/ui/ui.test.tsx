@@ -385,6 +385,6 @@ describe('Music tab', () => {
 
   it('renders the queue view alone', () => {
     render(<QueueView p={createPlayer(backend, memoryStorage())} />);
-    expect(screen.getByText(/Nothing queued/)).toBeInTheDocument();
+    expect(screen.queryByText(/Nothing queued/)).toBeNull(); // an empty queue shows no text
   });
 });

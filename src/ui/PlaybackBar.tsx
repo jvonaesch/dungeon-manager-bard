@@ -103,7 +103,7 @@ export function PlaybackBar({ p = player, n = nav }: { p?: Player; n?: Nav }) {
       </div>
       <div className="bard-bar__side">
         {/* Spotify's guidelines: playing views attribute the content with the logo, linking back to Spotify. */}
-        {spotify && <SpotifyLink height={24} />}
+        {spotify && <SpotifyLink height={24} cover={artwork} />}
         <button
           type="button"
           className="icon-button bard-hex"

@@ -50,18 +50,13 @@
      its left, the OPEN SPOTIFY button at its right. */
   padding: 6px 20px 6px 6px;
   border-radius: 999px;
-  /* Spotify black behind the logo, in white (the one-colour logo on Spotify's own colour); the other way round (white
-     with Spotify black) in the light theme. */
+  /* Spotify black with white by default; the component flips it to white with black when the cover's colour is bright
+     (whatever the app's theme). */
   --spotify-bg: #191414;
   --spotify-fg: #fff;
   background: var(--spotify-bg);
   color: var(--spotify-fg);
   text-decoration: none;
-}
-:root[data-theme='light'] .bard-spotify-link {
-  --spotify-bg: #fff;
-  --spotify-fg: #191414;
-  box-shadow: inset 0 0 0 var(--stroke, 1px) var(--color-border-strong);
 }
 .bard-spotify-link:hover,
 .bard-spotify-link:focus-visible {
@@ -70,7 +65,13 @@
 .bard-spotify-link--label {
   padding: 6px 6px 6px 20px;
 }
-.bard-spotify-link__text {
+.bard-spotify-link:visited,
+.bard-spotify-link:hover,
+.bard-spotify-link:active {
+  color: var(--spotify-fg);
+}
+.bard-spotify-link .bard-spotify-link__text {
+  /* Always the pill's own Spotify colour, in every link state (not the app's link or muted text colours). */
   color: var(--spotify-fg);
   font-size: 0.75rem;
   font-weight: 700;
@@ -106,6 +107,11 @@
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--color-text-muted);
+}
+.bard-section-head .secondary-button {
+  /* The app's compact secondary button (as its Short rest / Long rest buttons). */
+  padding: 2px 8px;
+  font-size: 0.85rem;
 }
 .bard-actions {
   display: flex;

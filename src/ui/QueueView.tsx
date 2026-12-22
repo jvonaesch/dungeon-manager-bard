@@ -129,7 +129,6 @@ export function QueueView({ p = player }: { p?: Player }) {
           </button>
         </div>
       </div>
-      {s.queue.length === 0 && <p className="bard-note">Nothing queued. Play something from your library.</p>}
       {now && (
         <>
           <h3>Now playing</h3>
