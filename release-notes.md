@@ -5,3 +5,5 @@
 
 - **Spotify errors are readable.** A long error in the playback bar shows in full when you hover it (and scrolls sideways), and pausing no longer shows a stray error.
 - **Terms of use** now say clearly that no responsibility is taken for damage caused by the software; you are asked to accept them again.
+- **Narrow screens.** On a narrow playback bar the cover disappears first and then the Spotify logo shrinks to its round icon; in the Music tab's header only the Spotify logo shows when "Bard" does not fit. The playback bar reaches the bottom edge of the phone screen.
+- **Terms and privacy** are now also public web pages, linked from the login notice.
