@@ -1,4 +1,5 @@
 import { player, usePlayer, type Player } from '../player/playerStore';
+import { DevicePicker } from './DevicePicker';
 import { SpotifyLogin } from './SpotifyLogin';
 
 /** The settings page: the Spotify account and the playback bar switch. */
@@ -11,6 +12,7 @@ export function SettingsView({ p = player, onAccountChange }: { p?: Player; onAc
         <h3>Spotify</h3>
         <SpotifyLogin onChange={onAccountChange} />
       </div>
+      <DevicePicker />
       <div className="bard-card">
         <h3>Playback bar</h3>
         <label className="bard-setting">

@@ -16,11 +16,14 @@ export const DEFAULT_CLIENT_ID = '32a0d54868e44981b503aaef2ba9045a';
 const AUTHORIZE = 'https://accounts.spotify.com/authorize';
 const TOKEN = 'https://accounts.spotify.com/api/token';
 /**
- * Only what the app needs: `streaming`, `user-read-email` and `user-read-private` for the Web Playback SDK, and the
+ * Only what the app needs: `streaming`, `user-read-email` and `user-read-private` for the Web Playback SDK,
+ * `user-read-playback-state` and `user-modify-playback-state` for controlling a Spotify device, and the
  * library scopes (saved songs, albums, playlists, followed artists). A login made with fewer scopes has to be repeated (`missingScopes`).
  */
 export const SCOPES = [
   'streaming',
+  'user-read-playback-state',
+  'user-modify-playback-state',
   'user-read-email',
   'user-read-private',
   'user-library-read',
@@ -94,6 +97,7 @@ export function describeSpotifyError(status: number, body?: unknown, retryAfter?
     case 401:
       return 'The Spotify login expired. Log in again.';
     case 403:
+      if (reason === 'PREMIUM_REQUIRED') return 'Controlling playback needs Spotify Premium.';
       return (
         'Spotify refused access (403). Likely causes: this Spotify app is still in development mode, where only its owner ' +
         'and up to 5 allowlisted users can log in until Spotify grants extended quota; the app owner has no Spotify ' +
@@ -103,6 +107,10 @@ export function describeSpotifyError(status: number, body?: unknown, retryAfter?
       return reason === 'QUOTA_EXCEEDED'
         ? 'The Spotify app has used up its request quota. Try again later.'
         : `Spotify is rate limiting this app. Try again${retryAfter ? ` in ${retryAfter} seconds` : ' in a moment'}.`;
+    case 404:
+      return reason === 'NO_ACTIVE_DEVICE'
+        ? 'No Spotify device is active. Open Spotify on your phone or computer, play something there once, then try again (or pick a device in the settings).'
+        : 'Spotify could not find that (404).';
     default:
       return status >= 500
         ? `Spotify is having trouble (${status}). Try again later.`
