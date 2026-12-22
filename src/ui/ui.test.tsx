@@ -168,6 +168,27 @@ describe('Music tab', () => {
     localStorage.clear();
   });
 
+  it('has a shuffle toggle on a playlist and in the queue that swaps its icon', async () => {
+    localStorage.clear();
+    signIn();
+    const p = createPlayer(backend, memoryStorage());
+    const n = createNav();
+    render(<BardTab p={p} n={n} api={api} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Open Liked Songs' }));
+    const toggle = await screen.findByRole('button', { name: 'Shuffle' });
+    expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    expect(toggle).toHaveAttribute('title', 'Shuffle: off');
+    fireEvent.click(toggle);
+    expect(p.getState().shuffle).toBe(true);
+    expect(screen.getByRole('button', { name: 'Shuffle' })).toHaveAttribute('aria-pressed', 'true');
+    act(() => n.go({ page: 'queue' }));
+    const inQueue = screen.getByRole('button', { name: 'Shuffle' });
+    expect(inQueue).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(inQueue);
+    expect(p.getState().shuffle).toBe(false);
+    localStorage.clear();
+  });
+
   it('opens the queue from the playback bar and lists what is next', async () => {
     localStorage.clear();
     const p = createPlayer(backend, memoryStorage());

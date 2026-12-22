@@ -96,9 +96,19 @@ export function Collection({ item, p = player, n, api }: { item: LibraryItem; p?
                 disabled={tracks.length === 0}
                 title={showsPause ? 'Pause' : 'Play'}
                 aria-label={showsPause ? 'Pause' : 'Play'}
-                onClick={() => (inThis ? p.toggle() : void p.playQueue(tracks, 0))}
+                onClick={() => (inThis ? p.toggle() : void p.playQueue(tracks))}
               >
                 <AppIcon name={showsPause ? 'bard.pause' : 'bard.play'} />
+              </button>
+              <button
+                type="button"
+                className="icon-button bard-hex"
+                title={s.shuffle ? 'Shuffle: on' : 'Shuffle: off'}
+                aria-label="Shuffle"
+                aria-pressed={s.shuffle}
+                onClick={() => p.toggleShuffle()}
+              >
+                <AppIcon name={s.shuffle ? 'bard.shuffle' : 'bard.shuffle-off'} />
               </button>
             </div>
           )}

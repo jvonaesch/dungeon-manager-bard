@@ -614,8 +614,12 @@
 .bard-row__main:focus-visible .bard-row__hex {
   width: 34px;
   margin-right: 0;
+  /* Some space between the highlighted row's left edge and the button. */
+  margin-left: 10px;
   opacity: 1;
   transform: none;
+  /* It reacts (turns, glows) only when the pointer is on the button itself; a click on it is the row's click. */
+  pointer-events: auto;
 }
 @media (hover: none) {
   .bard-row__hex {
@@ -644,6 +648,10 @@
 .bard-row__text strong {
   color: var(--color-text-strong);
   font-weight: 600;
+}
+/* A title that doesn't fit scrolls through to its end and back while the row is hovered (useMarquee.ts). */
+.bard-row__text strong.is-scrolling {
+  text-overflow: clip;
 }
 .bard-row__text span,
 .bard-row__album,

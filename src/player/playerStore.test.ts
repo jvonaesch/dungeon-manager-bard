@@ -186,3 +186,51 @@ describe('dropProvider', () => {
     expect(p.getState().playing).toBe(false);
   });
 });
+
+describe('shuffle', () => {
+  const mk = (n: number): Track => ({ id: `${n}`, provider: 'local', title: `T${n}`, url: `u${n}` });
+  const list = Array.from({ length: 12 }, (_, i) => mk(i + 1));
+  const ids = (p: ReturnType<typeof createPlayer>) => p.getState().queue.map((x) => x.id);
+
+  it('shuffles the songs still to come, keeps the played ones and the queue, and restores the order when switched off', async () => {
+    const f = fake();
+    const p = createPlayer(() => f.backend, memoryStorage());
+    await p.playQueue(list, 1);
+    p.enqueue([mk(99)]);
+    const before = ids(p);
+    p.setShuffle(true);
+    const shuffledIds = ids(p);
+    expect(p.getState().shuffle).toBe(true);
+    expect(shuffledIds.slice(0, 4)).toEqual(['1', '2', '99', shuffledIds[3]]); // played, current, then the queued song
+    expect([...shuffledIds].sort()).toEqual([...before].sort()); // nothing lost
+    expect(p.getState().queue[p.getState().index].id).toBe('2'); // still playing the same song
+    p.setShuffle(false);
+    expect(ids(p)).toEqual(before);
+    expect(p.getState().shuffle).toBe(false);
+  });
+
+  it('starts a list with the chosen song and then plays the rest in random order while shuffle is on', async () => {
+    const f = fake();
+    const p = createPlayer(() => f.backend, memoryStorage());
+    p.toggleShuffle();
+    await p.playQueue(list, 4);
+    expect(p.getState().index).toBe(0);
+    expect(ids(p)[0]).toBe('5');
+    expect([...ids(p)].sort()).toEqual(list.map((x) => x.id).sort());
+  });
+
+  it('starts a list at a random song with shuffle on, at the first without', async () => {
+    const f = fake();
+    const p = createPlayer(() => f.backend, memoryStorage());
+    await p.playQueue(list);
+    expect(ids(p)[0]).toBe('1');
+    p.setShuffle(true);
+    const starts = new Set<string>();
+    for (let i = 0; i < 40; i++) {
+      await p.playQueue(list);
+      starts.add(ids(p)[0]);
+    }
+    expect(starts.size).toBeGreaterThan(1); // random, not always the first
+    expect([...starts].every((id) => list.some((x) => x.id === id))).toBe(true);
+  });
+});

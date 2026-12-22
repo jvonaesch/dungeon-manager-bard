@@ -121,6 +121,16 @@ export function QueueView({ p = player }: { p?: Player }) {
               e.target.value = '';
             }}
           />
+          <button
+            type="button"
+            className="icon-button bard-hex"
+            title={s.shuffle ? 'Shuffle: on' : 'Shuffle: off'}
+            aria-label="Shuffle"
+            aria-pressed={s.shuffle}
+            onClick={() => p.toggleShuffle()}
+          >
+            <AppIcon name={s.shuffle ? 'bard.shuffle' : 'bard.shuffle-off'} />
+          </button>
           <button type="button" className="secondary-button" onClick={() => input.current?.click()}>
             Add audio files…
           </button>

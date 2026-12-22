@@ -46,7 +46,7 @@ export function usePlayItem(p: Player, api: LibraryApi, onError: (message: strin
   return async (item: LibraryItem) => {
     try {
       const first = await api.tracks(item, 0);
-      if (first.items.length) await p.playQueue(first.items, 0);
+      if (first.items.length) await p.playQueue(first.items);
     } catch (e) {
       onError((e as Error).message);
     }

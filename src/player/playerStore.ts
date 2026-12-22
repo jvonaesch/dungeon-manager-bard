@@ -16,6 +16,8 @@ export interface PlayerState {
   duration: number;
   volume: number;
   repeat: RepeatMode;
+  /** Shuffle: the songs still to come from the list ("Next up") play in random order. */
+  shuffle: boolean;
   /** The setting: whether the playback bar may show at all (it shows while a track is loaded). */
   barEnabled: boolean;
   error?: string;
@@ -45,6 +47,16 @@ export const backendFor = (provider: string): AudioBackend =>
       : createSpotifyRemoteBackend()
     : createHtmlAudioBackend();
 
+/** A shuffled copy (Fisher-Yates). */
+function shuffled<T>(items: T[]): T[] {
+  const a = [...items];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
 const initial: PlayerState = {
   queue: [],
   index: -1,
@@ -53,6 +65,7 @@ const initial: PlayerState = {
   duration: 0,
   volume: 0.8,
   repeat: 'off',
+  shuffle: false,
   barEnabled: true,
 };
 
@@ -68,6 +81,8 @@ export function createPlayer(
   let state: PlayerState = { ...initial, barEnabled: loadBarEnabled(settings) };
   const backends = new Map<string, AudioBackend>();
   let active = 'local';
+  /** The order the list had before it was shuffled, to put the songs still to come back when shuffle goes off. */
+  let original: Map<Track, number> | null = null;
   const listeners = new Set<() => void>();
   const set = (patch: Partial<PlayerState>) => {
     state = { ...state, ...patch };
@@ -123,8 +138,16 @@ export function createPlayer(
       listeners.add(l);
       return () => listeners.delete(l);
     },
-    /** Replaces the queue and starts at `index`. */
-    playQueue(queue: Track[], index = 0) {
+    /** Replaces the queue and starts at `index`; without one, at the first song, or at a random one while shuffle is on. */
+    playQueue(queue: Track[], index?: number) {
+      index ??= state.shuffle ? Math.floor(Math.random() * queue.length) : 0;
+      if (state.shuffle && queue[index]) {
+        // The chosen song first, then the rest of the list in random order.
+        original = new Map(queue.map((t, i) => [t, i]));
+        set({ queue: [queue[index], ...shuffled(queue.filter((_, i) => i !== index))] });
+        return start(0);
+      }
+      original = null;
       set({ queue });
       return start(index);
     },
@@ -192,6 +215,30 @@ export function createPlayer(
     cycleRepeat() {
       set({ repeat: state.repeat === 'off' ? 'all' : state.repeat === 'all' ? 'one' : 'off' });
     },
+    /**
+     * Turns shuffle on or off. On: the songs still to come from the list ("Next up"; the user's own queue keeps its
+     * order and plays first) are put in random order. Off: they go back to the order the list had.
+     */
+    setShuffle(on: boolean) {
+      if (on === state.shuffle) return;
+      const { queue, index } = state;
+      const head = queue.slice(0, index + 1);
+      const upcoming = queue.slice(index + 1);
+      const queued = upcoming.filter((t) => t.queued);
+      const rest = upcoming.filter((t) => !t.queued);
+      if (on) {
+        original = new Map(queue.map((t, i) => [t, i]));
+        set({ shuffle: true, queue: [...head, ...queued, ...shuffled(rest)] });
+      } else {
+        const before = original;
+        original = null;
+        const order = (t: Track) => before?.get(t) ?? Number.MAX_SAFE_INTEGER;
+        set({ shuffle: false, queue: [...head, ...queued, ...[...rest].sort((a, b) => order(a) - order(b))] });
+      }
+    },
+    toggleShuffle() {
+      player.setShuffle(!state.shuffle);
+    },
     /** The setting that switches the playback bar on or off; it is remembered. */
     setBarEnabled(barEnabled: boolean) {
       try {
@@ -233,6 +280,7 @@ export function createPlayer(
     },
     /** Empties the queue (and stops). */
     clear() {
+      original = null;
       if (state.index >= 0) audio().pause();
       set({ queue: [], index: -1, playing: false, position: 0 });
     },
