@@ -28,3 +28,4 @@
 - **Spotify's upcoming songs** show in the queue's Next up by default when music was started in the Spotify app (or Next up would be empty).
 - **Pressing play with Spotify closed** opens the Spotify app and starts the song there as soon as it is ready.
 - **Queuing songs or playing a playlist after the current song** keeps the progress of the song that plays: the new order is handed to Spotify just before the song ends, so nothing stutters.
+- **Songs no longer skip by themselves** between Spotify and local songs: a song that Spotify plays under another version of its link, or that it is still switching to, is not counted as ended.

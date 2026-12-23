@@ -20,6 +20,7 @@ function setup(answer: (path: string) => unknown = () => undefined, device = '')
     pollMs: 5,
     tickMs: 5,
     debounceMs: 1,
+    settleMs: 0,
   });
   backend.on((e) => events.push(e));
   return { backend, calls, events };
@@ -325,6 +326,7 @@ describe('Spotify remote backend: a changed run waits for the end of the song', 
     let now = 'spotify:track:a';
     const started = Date.now();
     const backend = createSpotifyRemoteBackend({
+      settleMs: 0,
       waitUnderS: 0.2,
       endBeforeS: 0.1,
       request: (async (path: string, init: { method?: string; body?: unknown } = {}) => {
@@ -387,5 +389,50 @@ describe('Spotify remote backend: a changed run waits for the end of the song', 
     t.backend.pause();
     await t.backend.play();
     expect(puts(t.calls).at(-1)?.body).toMatchObject({ uris: ['spotify:track:a', 'spotify:track:c'] });
+  });
+});
+
+describe('Spotify remote backend: no false ends', () => {
+  function device(answer: () => unknown, settleMs = 0) {
+    const events: BackendEvent[] = [];
+    const backend = createSpotifyRemoteBackend({
+      request: (async (path: string) => (path === '/me/player' ? answer() : undefined)) as never,
+      device: () => '',
+      pollMs: 5,
+      tickMs: 5,
+      settleMs,
+    });
+    backend.on((e) => events.push(e));
+    return { backend, events };
+  }
+  const item = (uri: string, linked?: string) => ({
+    is_playing: true,
+    progress_ms: 5000,
+    item: { uri, duration_ms: 200000, ...(linked ? { linked_from: { uri: linked } } : {}) },
+  });
+
+  it('does not end a song the device plays under a relinked URI', async () => {
+    const t = device(() => item('spotify:track:relinked', 'spotify:track:a'));
+    t.backend.load('spotify:track:a');
+    await t.backend.play();
+    await wait(60);
+    expect(t.events.some((e) => e.type === 'ended')).toBe(false);
+  });
+
+  it('waits after a play command while the device still shows the old song', async () => {
+    const t = device(() => item('spotify:track:old'), 10_000);
+    t.backend.load('spotify:track:a');
+    await t.backend.play();
+    await wait(60);
+    expect(t.events.some((e) => e.type === 'ended')).toBe(false);
+  });
+
+  it('needs the end to be reported twice', async () => {
+    let answers = 0;
+    const t = device(() => (++answers === 2 ? item('spotify:track:odd') : item('spotify:track:a')));
+    t.backend.load('spotify:track:a');
+    await t.backend.play();
+    await wait(80);
+    expect(t.events.some((e) => e.type === 'ended')).toBe(false);
   });
 });
