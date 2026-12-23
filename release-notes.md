@@ -18,3 +18,4 @@
 - **Phone: the playback bar has no queue button** any more (the Queue tab is one tap away in the Music tab).
 - **Phone: a bigger play button** in the playback bar.
 - **The play button and the position slider** are coloured like the dice button everywhere: the blue-to-purple gradient in a soft ring (with a glow), and the played part and handle of the slider in the same gradient.
+- **Now-playing page:** press the playback bar to open the Music tab on a page with the big cover and every control, including shuffle.

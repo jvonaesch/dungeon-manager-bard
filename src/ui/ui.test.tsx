@@ -189,6 +189,35 @@ describe('Music tab', () => {
     localStorage.clear();
   });
 
+  it('opens the now-playing page when the bar is pressed (but not by its buttons), with every control and shuffle', async () => {
+    localStorage.clear();
+    signIn();
+    const p = createPlayer(backend, memoryStorage());
+    const n = createNav();
+    await act(() => p.playQueue([sp(1), sp(2), sp(3)].map((t) => ({ ...t, image: 'https://i.example/c.jpg' }))));
+    render(
+      <>
+        <PlaybackBar p={p} n={n} />
+        <BardTab p={p} n={n} api={api} />
+      </>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Next' })); // a button of the bar: no navigation
+    expect(n.getState().route.page).toBe('library');
+    fireEvent.click(screen.getByRole('button', { name: 'Open now playing' }));
+    expect(n.getState().route.page).toBe('playing');
+    const view = within(screen.getByRole('region', { name: 'Now playing' }));
+    expect(view.getByRole('img', { name: 'Cover of Song 2' })).toBeInTheDocument();
+    for (const name of ['Shuffle', 'Previous', 'Next', 'Stop', 'Show queue', /^Repeat/, /^(Play|Pause)$/])
+      expect(view.getByRole('button', { name })).toBeInTheDocument();
+    expect(view.getByLabelText('Position')).toBeInTheDocument();
+    expect(view.getByLabelText('Volume')).toBeInTheDocument();
+    fireEvent.click(view.getByRole('button', { name: 'Shuffle' }));
+    expect(p.getState().shuffle).toBe(true);
+    fireEvent.click(view.getByRole('button', { name: 'Show queue' }));
+    expect(n.getState().route.page).toBe('queue');
+    localStorage.clear();
+  });
+
   it('opens the queue from the playback bar and lists what is next', async () => {
     localStorage.clear();
     const p = createPlayer(backend, memoryStorage());

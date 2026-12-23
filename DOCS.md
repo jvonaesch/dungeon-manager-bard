@@ -73,6 +73,10 @@ From the host API Bard uses `openExtensionView` and `openMenu` (`src/host.d.ts`)
 
 The play buttons of the bar and of a playlist page (`.bard-bar__play`) are coloured like the app's Roll button (`.phone-bar__roll`) on every screen: the mana gradient inside a soft mana ring (`--hex-edge`, `--hex-fill`, `--bard-hex-border`), the same glow and the icon's shadow; the hexagon shape and the hover, press and focus behaviour are unchanged. On the phone it is bigger (54 px, 4 px ring) than elsewhere (42 px, 3 px ring). The position slider in the bar matches: the played part is the same gradient (its width is the CSS variable `--seek`, set inline by `PlaybackBar`), the thumb a small gradient disc in a soft ring. The volume slider keeps the browser's own look.
 
+## The now-playing page
+
+Pressing the playback bar (anywhere that is not one of its buttons or sliders, or with Enter or Space on its track) opens the Music tab on the `playing` route (`ui/PlayingView.tsx`, pushed on the history like a playlist, so Back leaves it). It shows the current cover, the title and artist (or the error), the position slider, and every control of the bar: shuffle, previous, play / pause, next, repeat, stop, volume and a button to the queue. A Spotify song gets the artwork's colour behind it and the Spotify link, like the bar. Nothing playing shows a short note.
+
 ## Swiping songs
 
 On a touch screen a song of a playlist or album can be swiped: to the right (past 64 px) it is added to the queue, to the left it is played next (`onSwipeRight` / `onSwipeLeft` of `TrackRow`, `useSwipe`). The row follows the finger and shows the matching icon; the first movement decides between a swipe and scrolling (`touch-action: pan-y`).

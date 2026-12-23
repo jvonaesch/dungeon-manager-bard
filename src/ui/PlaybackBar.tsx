@@ -47,6 +47,10 @@ export function PlaybackBar({ p = player, n = nav }: { p?: Player; n?: Nav }) {
       root.style.removeProperty('--bard-shell-bg');
     };
   }, [visible, spotify, artwork]);
+  const openPlaying = () => {
+    if (n.getState().route.page !== 'playing') n.go({ page: 'playing' });
+    void openExtensionView('bard', BARD_VIEW);
+  };
   if (!barVisible(s)) return null;
   return (
     <div
@@ -55,8 +59,24 @@ export function PlaybackBar({ p = player, n = nav }: { p?: Player; n?: Nav }) {
       style={spotify ? ({ '--bard-bar-bg': artwork } as CSSProperties) : undefined}
       role="region"
       aria-label="Playback bar"
+      // Pressing the bar (not one of its buttons or sliders) opens the now-playing page of the Music tab.
+      onClick={(e) => {
+        if ((e.target as HTMLElement).closest('button, input, a')) return;
+        openPlaying();
+      }}
     >
-      <div className="bard-bar__track">
+      <div
+        className="bard-bar__track"
+        role="button"
+        tabIndex={0}
+        aria-label="Open now playing"
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            openPlaying();
+          }
+        }}
+      >
         {track?.image ? <img src={track.image} alt="" width={48} height={48} /> : <span className="bard-bar__art" />}
         <div className="bard-bar__title">
           <strong>{track?.title ?? 'Nothing playing'}</strong>
