@@ -140,34 +140,36 @@ function Card({ p, n, s, track, live }: { p: Player; n: Nav; s: PlayerView; trac
 /**
  * The now-playing page of the Music tab (opened by pressing the playback bar): the current cover and title, the
  * position, and every control of the bar plus shuffle, with room to spare for thumbs. For a Spotify song the page takes
- * its colour from the artwork, like the bar (Spotify's guidelines). The whole card swipes (not its sliders): right skips
- * to the next song, left plays the one before again; the neighbouring song's card turns in as the finger moves.
+ * its colour from the artwork, like the bar (Spotify's guidelines). The whole card swipes (not its sliders): left
+ * pushes the card away and plays the next song, which shows from under it; right pulls the song before back over it
+ * from the left.
  */
 export function PlayingView({ p = player, n = nav }: { p?: Player; n?: Nav }) {
   const s = usePlayer(p);
   const track = s.queue[s.index];
   const swipe = useSwipe(
-    () => p.next(),
     () => p.previousTrack(),
+    () => p.next(),
     'input',
+    // The card follows the finger across the whole page.
+    4000,
   );
-  // The song a swipe leads to: the next one (the first again when repeating the list), or the one before.
+  // The song a swipe leads to: left the next one (the first again when repeating the list), right the one before.
   const dir = swipe.dx > 0 ? 1 : -1;
   const neighbour = swipe.dx
     ? dir > 0
-      ? (s.queue[s.index + 1] ?? (s.repeat === 'all' ? s.queue[0] : undefined))
-      : s.queue[s.index - 1]
+      ? s.queue[s.index - 1]
+      : (s.queue[s.index + 1] ?? (s.repeat === 'all' ? s.queue[0] : undefined))
     : undefined;
-  // The page turns towards the side the finger moves: the card swings away and the neighbour swings in from behind.
-  const angle = swipe.progress * 90;
   if (!track) return <p className="bard-note">Nothing is playing.</p>;
+  const live = <Card p={p} n={n} s={s} track={track} live />;
   return (
     <section className="bard-playing" aria-label="Now playing" {...swipe.handlers}>
       {swipe.dx !== 0 && !neighbour && (
-        <SwipeReveal dx={swipe.dx} progress={swipe.progress} icon={dir > 0 ? 'skip-forward' : 'skip-back'} size={28} />
+        <SwipeReveal dx={swipe.dx} progress={swipe.progress} icon={dir > 0 ? 'skip-back' : 'skip-forward'} size={28} />
       )}
-      {neighbour && (
-        <div className="bard-playing__turn" style={{ transform: `rotateY(${-dir * (angle - 90)}deg)` }}>
+      {neighbour && dir < 0 && (
+        <div className="bard-playing__turn">
           <Card p={p} n={n} s={s} track={neighbour} live={false} />
         </div>
       )}
@@ -175,14 +177,23 @@ export function PlayingView({ p = player, n = nav }: { p?: Player; n?: Nav }) {
         className="bard-playing__turn"
         style={
           swipe.dx
-            ? neighbour
-              ? { transform: `rotateY(${-dir * angle}deg)`, transition: 'none' }
-              : { transform: `translateX(${swipe.dx}px)`, transition: 'none' }
+            ? {
+                transform: `translateX(${neighbour && dir > 0 ? 0 : neighbour ? swipe.dx : Math.max(-96, Math.min(96, swipe.dx))}px)`,
+                transition: 'none',
+              }
             : undefined
         }
       >
-        <Card p={p} n={n} s={s} track={track} live />
+        {live}
       </div>
+      {neighbour && dir > 0 && (
+        <div
+          className="bard-playing__turn bard-playing__turn--over"
+          style={{ transform: `translateX(calc(-100% + ${swipe.dx}px))`, transition: 'none' }}
+        >
+          <Card p={p} n={n} s={s} track={neighbour} live={false} />
+        </div>
+      )}
     </section>
   );
 }

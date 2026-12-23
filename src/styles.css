@@ -1325,22 +1325,25 @@
 }
 
 /* ---- The now-playing page of the Music tab ---- */
-/* The card follows a sideways swipe by turning like a page: the neighbouring song's card turns in from behind, laid out
-   exactly like the live card (both sit in the same grid cell), so at the end of the swipe it faces front and nothing
-   jumps. Without a neighbour the card slides and an icon grows in. */
+/* The card follows a sideways swipe: swiped left it is pushed away and the next song's card shows from under it, swiped
+   right the previous song's card is pulled back over it from the left. Both sit in the same grid cell and are laid out
+   exactly like the live card, so at the end of the swipe nothing jumps. Without a neighbour the card slides a little and
+   an icon grows in. */
 .bard-playing {
   position: relative;
   display: grid;
   overflow: hidden;
   touch-action: pan-y;
-  perspective: 900px;
   border-radius: var(--radius);
 }
 .bard-playing__turn {
   grid-area: 1 / 1;
   min-width: 0;
-  backface-visibility: hidden;
   transition: transform var(--duration);
+}
+.bard-playing__turn--over {
+  z-index: 1;
+  box-shadow: 0 0 24px rgb(0 0 0 / 0.45);
 }
 .bard-playing__slide {
   display: flex;
