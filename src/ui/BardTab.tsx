@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { player, type Player } from '../player/playerStore';
 import { libraryApi, type LibraryApi } from '../providers/spotifyLibrary';
 import { spotifyAuth } from '../providers/spotify';
@@ -8,7 +8,7 @@ import { AppIcon } from './icons';
 import { SpotifyLink } from './SpotifyLink';
 import { FolderView, Library } from './Library';
 import { loadViewMode, saveViewMode, type LibraryCache, type LibraryFilter, type ViewMode } from './libraryHooks';
-import { nav, useNav, type Nav } from './nav';
+import { claimNav, createNav, nav, ownsSharedNav, subscribeClaims, useNav, type Nav } from './nav';
 import { Segmented } from './Segmented';
 import { QueueView } from './QueueView';
 import { SettingsView } from './SettingsView';
@@ -20,7 +20,13 @@ const PAGES = [
 ] as const;
 
 /** The Music tab: the library of panels, a playlist/album/artist, the queue and the settings. */
-export function BardTab({ p = player, n = nav, api = libraryApi }: { p?: Player; n?: Nav; api?: LibraryApi }) {
+export function BardTab({ p = player, n: given, api = libraryApi }: { p?: Player; n?: Nav; api?: LibraryApi }) {
+  // The first open tab shows the shared navigation (the playback bar opens the queue there), further tabs have their own.
+  const [token] = useState(() => Symbol('bard tab'));
+  const [own] = useState(() => createNav());
+  useEffect(() => (given ? undefined : claimNav(token)), [given, token]);
+  const first = useSyncExternalStore(subscribeClaims, () => ownsSharedNav(token));
+  const n = given ?? (first ? nav : own);
   const { route, canBack } = useNav(n);
   useSpotifyAuth();
   const [kind, setKind] = useState<LibraryFilter>('all');

@@ -52,3 +52,31 @@ export const nav = createNav();
 export function useNav(n: Nav = nav): NavState {
   return useSyncExternalStore(n.subscribe, n.getState);
 }
+
+/**
+ * Bard can be open in several tabs (Ctrl+Shift on its toolbar button). The first one uses the shared `nav`, which the
+ * playback bar's queue button drives; every other tab gets a navigation of its own so the tabs do not follow each other.
+ * Closing the first hands the shared one to the next.
+ */
+const claims: symbol[] = [];
+const claimListeners = new Set<() => void>();
+const claimsChanged = () => claimListeners.forEach((l) => l());
+
+/** Registers an open tab; the returned function releases it. */
+export function claimNav(token: symbol): () => void {
+  claims.push(token);
+  claimsChanged();
+  return () => {
+    claims.splice(claims.indexOf(token), 1);
+    claimsChanged();
+  };
+}
+
+export function subscribeClaims(l: () => void): () => void {
+  claimListeners.add(l);
+  return () => claimListeners.delete(l);
+}
+
+export function ownsSharedNav(token: symbol): boolean {
+  return claims[0] === token;
+}

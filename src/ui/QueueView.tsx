@@ -3,6 +3,7 @@ import { player, usePlayer, type Player } from '../player/playerStore';
 import type { Track } from '../player/types';
 import { tracksFromFiles } from '../providers/local';
 import { showContextMenu } from './contextMenu';
+import { draggedSong, endSongDrag } from '../player/dragSong';
 import { AppIcon } from './icons';
 import { TrackRow } from './TrackRow';
 
@@ -37,6 +38,13 @@ export function QueueView({ p = player }: { p?: Player }) {
     ]);
 
   const over = (list: ListName, pos: number) => (e: DragEvent) => {
+    // A song from a playlist (maybe from another Bard tab) can be dropped into either list.
+    if (!drag && draggedSong()) {
+      e.preventDefault();
+      e.stopPropagation();
+      e.dataTransfer.dropEffect = 'copy';
+      return;
+    }
     if (!drag) return;
     e.preventDefault();
     e.stopPropagation();
@@ -46,6 +54,12 @@ export function QueueView({ p = player }: { p?: Player }) {
   const drop = (list: ListName, pos: number) => (e: DragEvent) => {
     e.preventDefault();
     e.stopPropagation();
+    const song = draggedSong();
+    if (!drag && song) {
+      p.insert(song, list, pos);
+      endSongDrag();
+      return;
+    }
     if (drag) p.moveTo(drag.from, list, pos);
     setDrag(null);
   };

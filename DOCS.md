@@ -69,6 +69,18 @@ From the host API Bard uses `openExtensionView` and `openMenu` (`src/host.d.ts`)
 - The search field filters the loaded panels by name; the selector next to it (All, Playlists, Albums, Artists) is the app's own segmented control (`ui/Segmented.tsx`).
 - The queue page has **Your queue** (songs added with _Add to queue_; they play right after the current song, `queued: true` on the track) and **Next up** (the rest of the playlist or album). Songs are dragged inside a list or from one to the other (`player.moveTo`): into Next up a song takes its place among the songs coming from the list, into Your queue it plays before them. A queued song stops being queued when it starts.
 
+## Swiping songs
+
+On a touch screen a song of a playlist or album can be swiped: to the right (past 64 px) it is added to the queue, to the left it is played next (`onSwipeRight` / `onSwipeLeft` of `TrackRow`, `useSwipe`). The row follows the finger and shows the matching icon; the first movement decides between a swipe and scrolling (`touch-action: pan-y`).
+
+## Several tabs
+
+Ctrl+Shift on the toolbar button opens one more Music tab (the app opens it to the right of the first). All tabs run in the same page, so the player, the queue and the Spotify session are shared. The first open tab uses the shared navigation (`nav` in `ui/nav.ts`, which the playback bar's queue button drives); every other tab has a navigation of its own (`claimNav`), and when the first closes the next one takes the shared one over. A song dragged from a playlist or album (`player/dragSong.ts`, a variable, since the tabs share the page) can be dropped into _Your queue_ or _Next up_ of the Queue page, also in another tab (`player.insert`). On the phone there is only one tab.
+
+## Narrow tabs
+
+In a tab narrower than 600 px (container query `bard`) the song rows drop the album column.
+
 ## Command palette
 
 `src/commands.ts`, registered by the host with the extension (ids start with `bard.`) and removed with it: _Bard: Open music tab_, _Toggle playback bar_, _Play / pause_, _Next track_, _Previous track_ (the last three only while something is loaded). They show in Ctrl+P.

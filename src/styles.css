@@ -1180,3 +1180,37 @@
 .extension-shell:has(> .bard-bar) {
   background: var(--bard-shell-bg, var(--color-surface));
 }
+
+/* ---- A narrow tab: songs show no album column (the title and artist keep the room) ---- */
+@container bard (width < 600px) {
+  .bard-row__album {
+    display: none;
+  }
+  .bard-row--album.bard-row--plain .bard-row__main {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
+
+/* ---- Swiping a song (touch): right adds it to the queue, left plays it next ---- */
+.bard-row {
+  position: relative;
+  touch-action: pan-y;
+}
+.bard-row__main {
+  transition: transform var(--duration);
+}
+.bard-row__swipe {
+  position: absolute;
+  inset-block: 0;
+  display: flex;
+  align-items: center;
+  padding-inline: 16px;
+  color: var(--color-mana, currentcolor);
+  pointer-events: none;
+}
+.bard-row__swipe--right {
+  left: 0;
+}
+.bard-row__swipe--left {
+  right: 0;
+}

@@ -1,6 +1,6 @@
 /** The part of Dungeon Manager's host API (`@dungeon-manager/host`) that Bard uses. The app provides it at run time. */
 declare module '@dungeon-manager/host' {
-  export function openExtensionView(extensionId: string, viewId: string): boolean;
+  export function openExtensionView(extensionId: string, viewId: string, options?: { newWindow?: boolean }): boolean;
 
   /** An icon of the app's set (`pin`, `trash`, …) or of an extension as `<extension id>.<name>` (`bard.play`). */
   export type AnyIconName = string;
