@@ -755,7 +755,8 @@
   background: var(--color-surface);
   color: var(--color-text);
 }
-.bard-bar--spotify {
+.bard-bar--spotify,
+.bard-playing--spotify {
   /* Spotify song: the artwork's colour behind white text (the host's tokens are redefined for the bar's contents). */
   --color-text: #fff;
   --color-text-strong: #fff;
@@ -1291,4 +1292,56 @@
 }
 .bard-row__swipe--left {
   right: 0;
+}
+
+/* ---- The now-playing page of the Music tab ---- */
+.bard-playing {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  padding: 20px 16px 28px;
+  border-radius: var(--radius);
+}
+.bard-playing__cover {
+  width: min(100%, 40dvh, 28rem);
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: var(--radius);
+  background: var(--color-surface-raised);
+}
+.bard-playing__title {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 100%;
+  text-align: center;
+}
+.bard-playing__title strong {
+  font-size: 1.25em;
+  overflow-wrap: anywhere;
+}
+.bard-playing__title span {
+  color: var(--color-text-muted);
+}
+.bard-playing .bard-bar__seek {
+  max-width: 32rem;
+}
+.bard-playing__controls,
+.bard-playing__extras {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+.bard-playing__controls .icon-button.bard-hex,
+.bard-playing__extras .icon-button.bard-hex {
+  width: 40px;
+}
+.bard-playing__volume {
+  width: min(50vw, 14rem);
+  accent-color: var(--color-mana-1);
+}
+.bard-bar__track {
+  cursor: pointer;
 }

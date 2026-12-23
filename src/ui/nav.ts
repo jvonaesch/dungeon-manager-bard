@@ -7,6 +7,7 @@ export type Route =
   | { page: 'folder'; id: string }
   | { page: 'collection'; item: LibraryItem }
   | { page: 'queue' }
+  | { page: 'playing' }
   | { page: 'settings' };
 
 export interface NavState {
@@ -33,7 +34,10 @@ export function createNav() {
       return () => listeners.delete(l);
     },
     go(route: Route) {
-      stack = route.page === 'collection' || route.page === 'folder' ? [...stack, route] : [route];
+      stack =
+        route.page === 'collection' || route.page === 'folder' || route.page === 'playing'
+          ? [...stack, route]
+          : [route];
       commit();
     },
     back() {

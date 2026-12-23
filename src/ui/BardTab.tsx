@@ -10,6 +10,7 @@ import { FolderView, Library } from './Library';
 import { loadViewMode, saveViewMode, type LibraryCache, type LibraryFilter, type ViewMode } from './libraryHooks';
 import { claimNav, createNav, nav, ownsSharedNav, subscribeClaims, useNav, type Nav } from './nav';
 import { Segmented } from './Segmented';
+import { PlayingView } from './PlayingView';
 import { QueueView } from './QueueView';
 import { SettingsView } from './SettingsView';
 
@@ -37,7 +38,8 @@ export function BardTab({ p = player, n: given, api = libraryApi }: { p?: Player
     setViewState(v);
   };
   const [cache] = useState<LibraryCache>(() => new Map());
-  const top = route.page === 'collection' || route.page === 'folder' ? 'library' : route.page;
+  const top =
+    route.page === 'collection' || route.page === 'folder' || route.page === 'playing' ? 'library' : route.page;
 
   return (
     <div className="bard-tab">
@@ -83,6 +85,7 @@ export function BardTab({ p = player, n: given, api = libraryApi }: { p?: Player
       )}
       {route.page === 'folder' && <FolderView id={route.id} p={p} n={n} api={api} cache={cache} />}
       {route.page === 'collection' && <Collection item={route.item} p={p} n={n} api={api} />}
+      {route.page === 'playing' && <PlayingView p={p} n={n} />}
       {route.page === 'queue' && <QueueView p={p} />}
       {route.page === 'settings' && <SettingsView p={p} onAccountChange={() => cache.clear()} />}
     </div>
