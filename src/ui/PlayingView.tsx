@@ -6,6 +6,7 @@ import { useArtworkColor } from './artworkColor';
 import { AppIcon, ExplicitBadge } from './icons';
 import { nav, type Nav } from './nav';
 import { useSwipe } from './useSwipe';
+import { SwipeReveal } from './SwipeReveal';
 import { SpotifyLink } from './SpotifyLink';
 
 /** The cover, title and artist of a song: the top of the card (also the face that flips in while swiping). */
@@ -163,13 +164,7 @@ export function PlayingView({ p = player, n = nav }: { p?: Player; n?: Nav }) {
   return (
     <section className="bard-playing" aria-label="Now playing" {...swipe.handlers}>
       {swipe.dx !== 0 && !neighbour && (
-        <span
-          className={`bard-playing__swipe bard-playing__swipe--${dir > 0 ? 'right' : 'left'}`}
-          aria-hidden="true"
-          style={{ '--swipe': swipe.progress } as CSSProperties}
-        >
-          <AppIcon name={dir > 0 ? 'skip-forward' : 'skip-back'} size={28} />
-        </span>
+        <SwipeReveal dx={swipe.dx} progress={swipe.progress} icon={dir > 0 ? 'skip-forward' : 'skip-back'} size={28} />
       )}
       {neighbour && (
         <div className="bard-playing__turn" style={{ transform: `rotateY(${-dir * (angle - 90)}deg)` }}>

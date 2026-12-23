@@ -589,10 +589,11 @@ describe('Music tab', () => {
     const row = (await screen.findByRole('button', { name: 'Play Song 3' })).closest('li')!;
     fireEvent.touchStart(row, { touches: [{ clientX: 100, clientY: 50 }] });
     fireEvent.touchMove(row, { touches: [{ clientX: 132, clientY: 52 }] });
-    const icon = row.querySelector<HTMLElement>('.bard-row__swipe--right')!;
-    expect(icon.style.getPropertyValue('--swipe')).toBe('0.5'); // half way to the 64 px that count
+    const area = row.querySelector<HTMLElement>('.bard-swipe--right')!;
+    expect(area.style.getPropertyValue('--swipe')).toBe('0.5'); // half way to the 64 px that count
+    expect(area.style.width).toBe('32px'); // as wide as the row has moved
     fireEvent.touchEnd(row);
-    expect(row.querySelector('.bard-row__swipe')).toBeNull();
+    expect(row.querySelector('.bard-swipe')).toBeNull();
     localStorage.clear();
   });
 

@@ -1279,30 +1279,34 @@
 .bard-row__main {
   transition: transform var(--duration);
 }
-.bard-row__swipe,
-.bard-playing__swipe {
-  /* --swipe (0 to 1) is how far the swipe is towards counting: the icon grows in from its side as it goes. */
+/* The area a swiped thing uncovers at its side (as wide as the swipe): the mana gradient of the play button, with the
+   action's icon growing in. --swipe (0 to 1) is how far the swipe is towards counting. */
+.bard-swipe {
   position: absolute;
   inset-block: 0;
+  box-sizing: border-box;
   display: flex;
   align-items: center;
+  overflow: hidden;
   padding-inline: 16px;
-  color: var(--color-mana, currentcolor);
+  background: linear-gradient(135deg, var(--color-mana-1), var(--color-mana-2));
+  color: var(--color-on-mana);
   pointer-events: none;
-  opacity: var(--swipe, 1);
-  transform-origin: center;
 }
-.bard-row__swipe--right,
-.bard-playing__swipe--right {
+.bard-swipe--right {
   left: 0;
-  transform: translateX(calc((1 - var(--swipe, 1)) * -24px)) scale(calc(0.3 + 0.7 * var(--swipe, 1)));
-  transform-origin: left center;
+  justify-content: flex-start;
 }
-.bard-row__swipe--left,
-.bard-playing__swipe--left {
+.bard-swipe--left {
   right: 0;
-  transform: translateX(calc((1 - var(--swipe, 1)) * 24px)) scale(calc(0.3 + 0.7 * var(--swipe, 1)));
-  transform-origin: right center;
+  justify-content: flex-end;
+}
+.bard-swipe__icon {
+  display: flex;
+  flex: none;
+  opacity: var(--swipe, 1);
+  transform: scale(calc(0.3 + 0.7 * var(--swipe, 1)));
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.25));
 }
 
 /* ---- The now-playing page of the Music tab ---- */
