@@ -131,6 +131,7 @@ export function PlaybackBar({ p = player, n = nav }: { p?: Player; n?: Nav }) {
             step={1}
             value={Math.min(s.position, s.duration || 0)}
             onChange={(e) => p.seek(Number(e.target.value))}
+            style={{ '--seek': `${s.duration ? Math.min(100, (s.position / s.duration) * 100) : 0}%` } as CSSProperties}
           />
           <span className="bard-bar__time">{formatTime(s.duration)}</span>
         </div>

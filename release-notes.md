@@ -16,4 +16,5 @@
 - **Swipe songs on a touch screen:** right adds the song to the queue, left plays it next.
 - **Flatter buttons:** the small hexagon buttons (shuffle, queue, back…) show only their icon for now; hovering or switching on (shuffle) colours the icon.
 - **Phone: the playback bar has no queue button** any more (the Queue tab is one tap away in the Music tab).
-- **Phone: a bigger play button** in the playback bar, coloured like the dice button.
+- **Phone: a bigger play button** in the playback bar.
+- **The play button and the position slider** are coloured like the dice button everywhere: the blue-to-purple gradient in a soft ring (with a glow), and the played part and handle of the slider in the same gradient.
