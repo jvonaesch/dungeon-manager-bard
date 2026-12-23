@@ -140,6 +140,24 @@ describe('Music tab', () => {
       }),
     );
 
+  it('lets the user log in with their own Spotify client ID, and rejects one that is not an ID', () => {
+    localStorage.clear();
+    render(<BardTab p={createPlayer(backend, plainOrderStorage())} n={createNav()} api={api} />);
+    fireEvent.click(screen.getByLabelText(/accept the terms of use/));
+    // The steps for making one name the redirect URI to register.
+    expect(screen.getByText(/add exactly this address/)).toBeInTheDocument();
+    const box = screen.getByLabelText('Spotify client ID');
+    fireEvent.change(box, { target: { value: 'not an id' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Log in with Spotify' }));
+    expect(screen.getByText(/not a Spotify client ID/)).toBeInTheDocument();
+    const own = '0123456789abcdef0123456789abcdef';
+    fireEvent.change(box, { target: { value: own } });
+    expect(screen.getByText(own, { selector: 'code' })).toBeInTheDocument(); // "in use" shows it at once
+    fireEvent.click(screen.getByRole('button', { name: 'Log in with Spotify' }));
+    expect(localStorage.getItem('bard.spotify')).toContain(own); // saved before the browser opens
+    localStorage.clear();
+  });
+
   it('offers the login first', () => {
     localStorage.clear();
     render(<BardTab p={createPlayer(backend, plainOrderStorage())} n={createNav()} api={api} />);
