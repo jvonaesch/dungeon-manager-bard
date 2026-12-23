@@ -419,12 +419,18 @@ describe('Spotify remote backend: no false ends', () => {
     expect(t.events.some((e) => e.type === 'ended')).toBe(false);
   });
 
-  it('waits after a play command while the device still shows the old song', async () => {
-    const t = device(() => item('spotify:track:old'), 10_000);
+  it('waits after a play command while the device still shows the old song, but not for another song', async () => {
+    let shown = 'spotify:track:old';
+    const t = device(() => item(shown), 10_000);
+    t.backend.load('spotify:track:old');
+    await t.backend.play();
     t.backend.load('spotify:track:a');
     await t.backend.play();
     await wait(60);
-    expect(t.events.some((e) => e.type === 'ended')).toBe(false);
+    expect(t.events.some((e) => e.type === 'ended')).toBe(false); // still shows the old song
+    shown = 'spotify:track:other'; // a skip made in the Spotify app, or a short song that is over
+    await wait(80);
+    expect(t.events.some((e) => e.type === 'ended')).toBe(true);
   });
 
   it('needs the end to be reported twice', async () => {

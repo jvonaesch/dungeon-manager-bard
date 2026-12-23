@@ -97,7 +97,7 @@ Spotify's API cannot start the app, and Bard cannot play Spotify itself in the d
 
 ## Not skipping songs by mistake
 
-The remote backend decides from `GET /me/player` (every 5 s) that a song is over. To avoid skips that nobody asked for: a song the device plays under another URI than the one sent (Spotify relinks songs for the user's market; `item.linked_from.uri` names the original) still counts as the same song; for 6 s after a play command a different or stopped state is ignored (the device is still switching); and the end must be reported by two polls in a row (the second comes 1.5 s after the first).
+The remote backend decides from `GET /me/player` (every 5 s) that a song is over. To avoid skips that nobody asked for: a song the device plays under another URI than the one sent (Spotify relinks songs for the user's market; `item.linked_from.uri` names the original) still counts as the same song; for 6 s after a play command the state of the song that played before (or a stopped start) is ignored, because the device is still switching, while any other song counts at once (a skip in the Spotify app, a very short song that is over); and the end must be reported by two polls in a row (the second comes 1.5 s after the first).
 
 ## Swiping songs
 

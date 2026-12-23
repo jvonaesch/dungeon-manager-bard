@@ -137,6 +137,8 @@ export function createSpotifyRemoteBackend(deps: RemoteDeps = {}): AudioBackend 
   let nextRun: string[] | null = null;
   /** When the last command that starts a song was sent: the device needs a moment to follow, see `SETTLE_MS`. */
   let commandAt = 0;
+  /** The song that played before that command (a device that is still switching shows it for a moment). */
+  let previous = '';
   /** Polls in a row that said the song is over (it must be said twice before Bard believes it). */
   let overPolls = 0;
   /** The run was replaced while paused: the next play sends it again, from the saved position. */
@@ -224,6 +226,7 @@ export function createSpotifyRemoteBackend(deps: RemoteDeps = {}): AudioBackend 
       return;
     }
     run = urls.slice(1);
+    previous = current;
     current = run[0];
     basePos = 0;
     baseAt = Date.now();
@@ -263,7 +266,9 @@ export function createSpotifyRemoteBackend(deps: RemoteDeps = {}): AudioBackend 
       // Over: something else is playing now, or the track stopped at its start/end (the Web API has no "ended").
       const stopped = !!s && !s.is_playing && (position === 0 || (duration > 0 && position >= duration - 1.5));
       rateLimited = 0;
-      if ((other || stopped) && Date.now() - commandAt < (deps.settleMs ?? SETTLE_MS)) {
+      // Only the old song or a start state is the device still switching; any other song, or a real end, counts at once.
+      const switching = itemUri === previous || (!!s && !s.is_playing && position === 0);
+      if ((other || stopped) && switching && Date.now() - commandAt < (deps.settleMs ?? SETTLE_MS)) {
         // A device that is still switching to the song just sent shows the old state for a moment: not the end.
         return;
       }
@@ -373,6 +378,7 @@ export function createSpotifyRemoteBackend(deps: RemoteDeps = {}): AudioBackend 
       if (pending) {
         const uri = pending;
         pending = '';
+        previous = current;
         current = uri;
         basePos = 0;
         baseAt = 0;
