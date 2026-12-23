@@ -111,6 +111,49 @@ describe('player', () => {
     expect(p.getState().index).toBe(1);
   });
 
+  it('continues with a playlist after the current song: only next up is replaced', async () => {
+    const f = fake();
+    const p = createPlayer(() => f.backend, memoryStorage());
+    const ids = () => p.getState().queue.map((x) => x.id);
+    p.continueWith([t(9)]); // nothing loaded: it plays
+    await Promise.resolve();
+    expect(ids()).toEqual(['9']);
+    await p.playQueue([t(1), t(2), t(3)], 0);
+    p.enqueue([t(7)]);
+    p.continueWith([t(20), t(21)]);
+    expect(ids()).toEqual(['1', '7', '20', '21']); // 1 keeps playing, the queued 7 stays in front
+    expect(p.getState().index).toBe(0);
+    expect(
+      p
+        .getState()
+        .queue.filter((x) => x.queued)
+        .map((x) => x.id),
+    ).toEqual(['7']);
+    expect(f.log.filter((l) => l.startsWith('load'))).toEqual(['load u9', 'load u1']); // no restart
+    p.setShuffle(true);
+    p.continueWith([t(30), t(31), t(32)]);
+    expect(ids().slice(0, 2)).toEqual(['1', '7']);
+    expect(ids().slice(2).sort()).toEqual(['30', '31', '32']);
+    p.setShuffle(false); // back to the playlist's own order
+    expect(ids().slice(2)).toEqual(['30', '31', '32']);
+  });
+
+  it('plays a list after the current song with the setting, which is remembered next to the bar switch', async () => {
+    const f = fake();
+    const store = memoryStorage();
+    const p = createPlayer(() => f.backend, store);
+    await p.playQueue([t(1), t(2)], 0);
+    await p.playList([t(5), t(6)]); // default: replaces what plays
+    expect(p.getState().queue.map((x) => x.id)).toEqual(['5', '6']);
+    p.setPlayAfterCurrent(true);
+    p.setBarEnabled(false); // saving one setting keeps the other
+    await p.playList([t(8), t(9)]);
+    expect(p.getState().queue.map((x) => x.id)).toEqual(['5', '8', '9']);
+    expect(p.getState().index).toBe(0);
+    const again = createPlayer(() => f.backend, store);
+    expect([again.getState().playAfterCurrent, again.getState().barEnabled]).toEqual([true, false]);
+  });
+
   it('queues songs ahead of next up, and moves them between the two lists', async () => {
     const f = fake();
     const p = createPlayer(() => f.backend, memoryStorage());

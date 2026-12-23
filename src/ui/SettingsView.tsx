@@ -23,6 +23,24 @@ export function SettingsView({ p = player, onAccountChange }: { p?: Player; onAc
           </span>
         </label>
       </div>
+      <div className="bard-card">
+        <h3>Playlists</h3>
+        <label className="bard-setting">
+          <input
+            type="checkbox"
+            checked={s.playAfterCurrent}
+            onChange={(e) => p.setPlayAfterCurrent(e.target.checked)}
+          />
+          <span>
+            Play after the current song
+            <span className="bard-note">
+              {' '}
+              The play button of a playlist or album keeps the song that plays and only replaces the rest of the list
+              (Next up); its icon shows a line under the triangle. The right-click menu has both ways either way.
+            </span>
+          </span>
+        </label>
+      </div>
     </section>
   );
 }

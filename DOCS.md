@@ -63,7 +63,7 @@ From the host API Bard uses `openExtensionView` and `openMenu` (`src/host.d.ts`)
 
 ## Right-click menus, pins, folders, search
 
-- A right click on a song (in a playlist, album or the liked songs: _Play_, _Play next_ and _Add to queue_), on a queued song or on a library panel opens the app's own menu (`showContextMenu`): _Play now_ and _Remove from queue_ in the queue; _Open_, _Play_, _Play next_, _Add to queue_ and _Pin to top_ / _Unpin_ on a panel. _Play next_ puts the songs at the top of the queue (`enqueue(tracks, true)`: right after the current song, before songs queued earlier); _Add to queue_ puts them after those.
+- A right click on a song (in a playlist, album or the liked songs: _Play_, _Play next_ and _Add to queue_), on a queued song or on a library panel opens the app's own menu (`showContextMenu`): _Play now_ and _Remove from queue_ in the queue; _Open_, _Play_, _Play next_, _Add to queue_ and _Pin to top_ / _Unpin_ on a panel. _Play after current song_ (`player.continueWith`) swaps only the rest of the list (Next up) for the playlist or album: the song that plays keeps playing and the songs added with _Add to queue_ stay in front (shuffled when shuffle is on). _Play next_ puts the songs at the top of the queue (`enqueue(tracks, true)`: right after the current song, before songs queued earlier); _Add to queue_ puts them after those.
 - **Pins** (`providers/pins.ts`, `localStorage` `bard.pins`) are local, not related to the Spotify account. Pinned panels come first, in the order pinned, with a separator after them. In the list view the pin badge sits at the right end of the row, and a title that does not fit scrolls sideways.
 - **Folders** (`providers/folders.ts`, `bard.folders`) group playlists inside Bard only: Spotify's Web API does not expose the folders of its own apps. _New folder_ is hidden for now (`SHOW_NEW_FOLDER` in `ui/Library.tsx`); an opened folder is its own little library with the tab's back button to leave it.
 - The search field filters the loaded panels by name; the selector next to it (All, Playlists, Albums, Artists) is the app's own segmented control (`ui/Segmented.tsx`).
@@ -72,6 +72,10 @@ From the host API Bard uses `openExtensionView` and `openMenu` (`src/host.d.ts`)
 ## The play button and the position slider
 
 The play buttons of the bar and of a playlist page (`.bard-bar__play`) are coloured like the app's Roll button (`.phone-bar__roll`) on every screen: the mana gradient inside a soft mana ring (`--hex-edge`, `--hex-fill`, `--bard-hex-border`), the same glow and the icon's shadow; the hexagon shape and the hover, press and focus behaviour are unchanged. On the phone it is bigger (54 px, 4 px ring) than elsewhere (42 px, 3 px ring). The position slider in the bar matches: the played part is the same gradient (its width is the CSS variable `--seek`, set inline by `PlaybackBar`), the thumb a small gradient disc in a soft ring. The volume slider keeps the browser's own look.
+
+## Playing a playlist after the current song
+
+The setting _Play after the current song_ (Settings tab, `playAfterCurrent` in `bard.settings` next to `barEnabled`) makes the play buttons of playlist and album panels and of a playlist page continue after the current song (`player.playList` → `continueWith`) instead of replacing what plays. Their icon then has a line under the triangle (`bard.play-continue`). The right-click menu of a panel always offers both _Play_ and _Play after current song_.
 
 ## The now-playing page
 
