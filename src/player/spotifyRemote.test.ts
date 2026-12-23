@@ -255,3 +255,65 @@ describe('Spotify remote backend: a run of songs', () => {
     });
   });
 });
+
+describe('Spotify remote backend: Spotify is not open', () => {
+  const noDevice = () => new SpotifyError('No device', 404, 'NO_ACTIVE_DEVICE', null);
+  function closed(devicesAfter: number) {
+    const calls: { path: string; method?: string }[] = [];
+    let launched = 0;
+    let lists = 0;
+    const backend = createSpotifyRemoteBackend({
+      request: (async (path: string, init: { method?: string } = {}) => {
+        calls.push({ path, method: init.method });
+        if (path === '/me/player/devices') {
+          return {
+            devices:
+              ++lists > devicesAfter ? [{ id: 'phone', name: 'Phone', type: 'Smartphone', is_active: false }] : [],
+          };
+        }
+        if (path === '/me/player/play' && !launched) throw noDevice();
+        return undefined;
+      }) as never,
+      device: () => '',
+      launch: () => void launched++,
+      launchWaitMs: 200,
+      launchEveryMs: 5,
+      pollMs: 1000,
+      tickMs: 1000,
+    });
+    return { backend, calls, launched: () => launched };
+  }
+
+  it('opens Spotify, waits for it to show up as a device and plays on it', async () => {
+    const t = closed(2);
+    t.backend.load('spotify:track:a');
+    await t.backend.play();
+    expect(t.launched()).toBe(1);
+    expect(t.calls.at(-1)).toEqual({ path: '/me/player/play?device_id=phone', method: 'PUT' });
+  });
+
+  it('gives the original error when Spotify never shows up', async () => {
+    const t = closed(1000);
+    t.backend.load('spotify:track:a');
+    await expect(t.backend.play()).rejects.toThrow('No device');
+  });
+
+  it('sets the position again after a resent run, for devices that start over', async () => {
+    const calls: { path: string; method?: string }[] = [];
+    const backend = createSpotifyRemoteBackend({
+      request: (async (path: string, init: { method?: string } = {}) => {
+        calls.push({ path, method: init.method });
+        return undefined;
+      }) as never,
+      device: () => '',
+      resumeMs: 5,
+      pollMs: 1000,
+      tickMs: 1000,
+    });
+    backend.loadRun?.(['spotify:track:a', 'spotify:track:b']);
+    await backend.play();
+    backend.reloadRun?.(['spotify:track:a', 'spotify:track:c'], 30);
+    await wait(40);
+    expect(calls.some((c) => c.path.startsWith('/me/player/seek?position_ms=30'))).toBe(true);
+  });
+});

@@ -91,6 +91,10 @@ Where Spotify is remote controlled (desktop and Android apps, mobile browsers), 
 
 With remote control, the songs of the queue that follow the current one and are Spotify songs are handed to the Spotify device as one run (`loadRun`: `PUT /me/player/play` with all their URIs), so Spotify plays them in order itself, also while the phone sleeps or Bard is in the background. Bard follows along (the backend sees the device move to the next URI and reports `advanced`). A local file ends the run: when Spotify has played the last song before it, Bard takes over and plays the file, then hands the following Spotify songs to Spotify again. When the songs to come change (add to queue, play next, drag, remove, shuffle), the run is sent again from the current position (`reloadRun`; the song may stutter for a moment). Repeating one song plays song by song, so Bard controls the repeat. The in-browser Spotify player (SDK) is unchanged.
 
+## Spotify is not open
+
+Spotify's API cannot start the app, and Bard cannot play Spotify itself in the desktop and Android apps (that needs the browser's DRM, which Spotify only supports in desktop browsers). So when a play command fails because no Spotify device is active (404), Bard opens the Spotify app (`openSpotify`, the `spotify:` link), looks every 1.5 s for up to 20 s until Spotify shows up as a device (the chosen one, else the active one, else the first), and sends the command to it with `device_id`. If none appears, the original error shows. When a run is sent again after the queue changed, the position is set once more about a second later, because some devices start the song over.
+
 ## Swiping songs
 
 On a touch screen a song of a playlist or album can be swiped: to the right (past 64 px) it is added to the queue, to the left it is played next (`onSwipeRight` / `onSwipeLeft` of `TrackRow`, `useSwipe`). The row follows the finger and shows the matching icon; the first movement decides between a swipe and scrolling (`touch-action: pan-y`).
