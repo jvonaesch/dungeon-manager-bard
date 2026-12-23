@@ -622,6 +622,8 @@ describe('Music tab', () => {
     swipe(90);
     expect(p.getState().index).toBe(0);
     expect(card.querySelector('.bard-playing__slide--preview')).toBeNull();
+    // The new song's card stands where it ends: no leftover offset it could glide back from.
+    expect(card.querySelector<HTMLElement>('.bard-playing__turn')!.style.transform).toBe('');
   });
 
   it('tells the position slider how much is played, for its gradient', async () => {
