@@ -52,7 +52,7 @@ export interface AudioBackend {
   loadRun?(urls: string[]): void;
   reloadRun?(urls: string[], position: number): void;
   /** Takes over a track that already plays (or is paused) on the device, without starting anything (remote control only). */
-  attach?(url: string, position: number, duration: number, playing: boolean): void;
+  attach?(url: string, position: number, duration: number, playing: boolean, following?: string[]): void;
   /** Subscribes to the backend's events; returns the unsubscribe function. */
   on(listener: (event: BackendEvent) => void): () => void;
 }

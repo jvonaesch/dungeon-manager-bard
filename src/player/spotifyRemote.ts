@@ -54,6 +54,8 @@ export interface RemoteNow {
   track: Track;
   position: number;
   playing: boolean;
+  /** The songs Spotify plays next (its queue: what the user queued, then the rest of its list), in order. */
+  upcoming: Track[];
 }
 
 /**
@@ -70,7 +72,15 @@ export async function remoteNow(
   if (chosen && s.device?.id && s.device.id !== chosen) return null;
   const track = trackFromApi(s.item as Parameters<typeof trackFromApi>[0]);
   if (!track) return null;
-  return { track, position: (s.progress_ms ?? 0) / 1000, playing: s.is_playing };
+  let upcoming: Track[];
+  try {
+    // `GET /me/player/queue`; a failure here (or a missing right) only leaves Next up empty.
+    const q = await request<{ queue?: unknown[] } | undefined>('/me/player/queue');
+    upcoming = (q?.queue ?? []).flatMap((i) => trackFromApi(i as Parameters<typeof trackFromApi>[0]) ?? []);
+  } catch {
+    upcoming = [];
+  }
+  return { track, position: (s.progress_ms ?? 0) / 1000, playing: s.is_playing, upcoming };
 }
 
 export interface RemoteDeps {
@@ -271,9 +281,9 @@ export function createSpotifyRemoteBackend(deps: RemoteDeps = {}): AudioBackend 
       lastPoll = Date.now();
       ensureTimer();
     },
-    attach(uri, position, length, isPlaying) {
+    attach(uri, position, length, isPlaying, following = []) {
       pending = '';
-      run = [];
+      run = following.length ? [uri, ...following] : [];
       resend = false;
       current = uri;
       basePos = position;

@@ -5,7 +5,7 @@ import { sdkPlayerAvailable } from './spotifyMode';
 
 /**
  * Shows what already plays on the user's Spotify device (their phone or computer app) as the current song of an
- * empty player, so the bar and the playing page are there before anything is started in Bard. Only where Spotify is
+ * empty player, with Spotify's own queue as Next up (also when the song that plays here has nothing to come), so the bar and the playing page are there before anything is started in Bard. Only where Spotify is
  * remote controlled (not in the browser build, where Bard is the player). With `onlyPlaying` a paused song is left
  * alone: that is for later checks, so a song the user stopped here does not come back. Failures stay silent: this is
  * a convenience, and every request counts against Spotify's shared quota.
@@ -15,12 +15,23 @@ export async function adoptRemotePlayback(
   onlyPlaying = false,
   now: typeof remoteNow = remoteNow,
 ): Promise<boolean> {
-  if (sdkPlayerAvailable() || spotifyAuth() !== 'signed-in' || p.getState().index >= 0) return false;
+  if (sdkPlayerAvailable() || spotifyAuth() !== 'signed-in') return false;
+  const loaded = p.getState().index >= 0;
+  // With a song loaded here, only a player with nothing to come (see `adoptUpcoming`) asks Spotify, and only about a song that plays.
+  if (loaded) {
+    const { queue, index } = p.getState();
+    if (index + 1 < queue.length || queue[index]?.provider !== 'spotify' || !p.getState().playing) return false;
+  }
   try {
     const found = await now();
+    if (!found) return false;
+    if (loaded) {
+      p.adoptUpcoming(found.track, found.position, found.playing, found.upcoming);
+      return true;
+    }
     // Something may have been started here while Spotify answered.
-    if (!found || (onlyPlaying && !found.playing) || p.getState().index >= 0) return false;
-    p.adopt(found.track, found.position, found.playing);
+    if ((onlyPlaying && !found.playing) || p.getState().index >= 0) return false;
+    p.adopt(found.track, found.position, found.playing, found.upcoming);
     return true;
   } catch {
     return false;

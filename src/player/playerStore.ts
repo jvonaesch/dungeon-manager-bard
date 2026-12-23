@@ -214,7 +214,7 @@ export function createPlayer(
      * Shows a song that already plays (or is paused) on the user's Spotify device, without starting anything: it
      * becomes the current song of an empty player. Does nothing when something is loaded here already.
      */
-    adopt(track: Track, position: number, playing: boolean) {
+    adopt(track: Track, position: number, playing: boolean, upcoming: Track[] = []) {
       if (state.index >= 0 || !track.url) return;
       if (track.provider !== active) {
         backends.get(active)?.pause();
@@ -223,8 +223,27 @@ export function createPlayer(
       const b = audio();
       if (!b.attach) return;
       original = null;
-      b.attach(track.url, position, track.duration ?? 0, playing);
-      set({ queue: [track], index: 0, playing, position, duration: track.duration ?? 0, error: undefined });
+      const next = upcoming.filter((t) => t.url && t.provider === track.provider).map((t) => ({ ...t, queued: false }));
+      sentRun = next.length ? [track.url, ...next.map((t) => t.url as string)] : [];
+      b.attach(track.url, position, track.duration ?? 0, playing, sentRun.slice(1));
+      set({ queue: [track, ...next], index: 0, playing, position, duration: track.duration ?? 0, error: undefined });
+    },
+    /**
+     * Shows Spotify's own upcoming songs as "Next up" when the song that plays is the one Spotify plays and nothing
+     * is to come here (the music was started in another app, or its list ran out). Does nothing otherwise.
+     */
+    adoptUpcoming(current: Track, position: number, playing: boolean, upcoming: Track[]) {
+      const { queue, index } = state;
+      if (index < 0 || queue[index]?.url !== current.url || index + 1 < queue.length) return;
+      const next = upcoming
+        .filter((t) => t.url && t.provider === current.provider)
+        .map((t) => ({ ...t, queued: false }));
+      if (!next.length || !current.url) return;
+      const b = backends.get(current.provider);
+      if (!b?.attach || current.provider !== active) return;
+      sentRun = [current.url, ...next.map((t) => t.url as string)];
+      b.attach(current.url, position, current.duration ?? 0, playing, sentRun.slice(1));
+      set({ queue: [...queue, ...next] });
     },
     /**
      * Adds tracks to the queue: they play after the current song and the songs queued before them, ahead of "Next up".
