@@ -1060,6 +1060,14 @@
     grid-area: controls;
     gap: 4px;
   }
+  /* A bigger play button for the thumb (38 px elsewhere). */
+  .bard-bar__play {
+    width: 48px;
+  }
+  .bard-bar__play .icon {
+    width: 24px;
+    height: 24px;
+  }
   .bard-bar__seek {
     grid-area: seek;
     max-width: none;
