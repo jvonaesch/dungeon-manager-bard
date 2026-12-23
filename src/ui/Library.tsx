@@ -128,7 +128,7 @@ export function MoveToFolder({ item, data, f }: { item: LibraryItem; data: Folde
   if (!data.folders.length && !data.filed[item.id]) return null;
   return (
     <select
-      className="bard-move"
+      className="bard-select bard-move"
       aria-label={`Folder of ${item.title}`}
       title="Move to folder"
       value={data.filed[item.id] ?? ''}

@@ -15,8 +15,14 @@ export function SettingsView({ p = player, onAccountChange }: { p?: Player; onAc
       <DevicePicker />
       <div className="bard-card">
         <h3>Playback bar</h3>
-        <label className="bard-setting">
-          <input type="checkbox" checked={s.barEnabled} onChange={(e) => p.setBarEnabled(e.target.checked)} />
+        <label className="bard-setting bard-setting--switch">
+          <input
+            type="checkbox"
+            role="switch"
+            className="switch"
+            checked={s.barEnabled}
+            onChange={(e) => p.setBarEnabled(e.target.checked)}
+          />
           <span>
             Show the playback bar
             <span className="bard-note"> while music is loaded (across the bottom of the window)</span>
@@ -25,9 +31,11 @@ export function SettingsView({ p = player, onAccountChange }: { p?: Player; onAc
       </div>
       <div className="bard-card">
         <h3>Playlists</h3>
-        <label className="bard-setting">
+        <label className="bard-setting bard-setting--switch">
           <input
             type="checkbox"
+            role="switch"
+            className="switch"
             checked={s.playAfterCurrent}
             onChange={(e) => p.setPlayAfterCurrent(e.target.checked)}
           />

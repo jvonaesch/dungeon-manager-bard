@@ -48,6 +48,37 @@ describe('Bard UI', () => {
     expect(bard.commands?.every((c) => c.id.startsWith('bard.'))).toBe(true);
   });
 
+  it('hides the bar on a phone while the now-playing page shows', async () => {
+    const asPhone = (phone: boolean) =>
+      vi.stubGlobal('matchMedia', () => ({
+        matches: phone,
+        addEventListener() {},
+        removeEventListener() {},
+      }));
+    const p = createPlayer(backend, memoryStorage());
+    const n = createNav();
+    await p.playQueue([track]);
+    asPhone(true);
+    render(<PlaybackBar p={p} n={n} />);
+    expect(screen.getByRole('region', { name: 'Playback bar' })).toBeTruthy();
+    act(() => n.go({ page: 'playing' }));
+    expect(screen.queryByRole('region', { name: 'Playback bar' })).toBeNull();
+    act(() => n.go({ page: 'library' }));
+    expect(screen.getByRole('region', { name: 'Playback bar' })).toBeTruthy();
+    vi.unstubAllGlobals();
+  });
+
+  it('keeps the bar on a wide window while the now-playing page shows', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
+    const p = createPlayer(backend, memoryStorage());
+    const n = createNav();
+    await p.playQueue([track]);
+    render(<PlaybackBar p={p} n={n} />);
+    act(() => n.go({ page: 'playing' }));
+    expect(screen.getByRole('region', { name: 'Playback bar' })).toBeTruthy();
+    vi.unstubAllGlobals();
+  });
+
   it('shows the bar while a track is loaded, and not when it is switched off in the settings', async () => {
     const p = createPlayer(backend, memoryStorage());
     const n = createNav();
@@ -565,7 +596,7 @@ describe('Music tab', () => {
     const playButton = await screen.findByRole('button', { name: 'Play Tavern' });
     expect(playButton).not.toHaveAttribute('title');
     act(() => n.go({ page: 'settings' }));
-    fireEvent.click(screen.getByRole('checkbox', { name: /Play after the current song/ }));
+    fireEvent.click(screen.getByRole('switch', { name: /Play after the current song/ }));
     expect(p.getState().playAfterCurrent).toBe(true);
     act(() => n.go({ page: 'library' }));
     const after = await screen.findByRole('button', { name: 'Play Tavern' });

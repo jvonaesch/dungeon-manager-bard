@@ -49,8 +49,9 @@ export function DevicePicker({ list = listDevices }: { list?: typeof listDevices
         Bard controls the Spotify app on one of your devices (Spotify Premium needed). Open Spotify there once so it
         shows up in this list.
       </p>
-      <div className="bard-setting">
+      <div className="bard-device">
         <select
+          className="bard-select"
           aria-label="Playback device"
           value={chosen}
           onChange={(e) => {

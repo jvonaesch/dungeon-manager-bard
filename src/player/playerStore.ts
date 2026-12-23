@@ -169,6 +169,22 @@ export function createPlayer(
       return start(index);
     },
     /**
+     * Shows a song that already plays (or is paused) on the user's Spotify device, without starting anything: it
+     * becomes the current song of an empty player. Does nothing when something is loaded here already.
+     */
+    adopt(track: Track, position: number, playing: boolean) {
+      if (state.index >= 0 || !track.url) return;
+      if (track.provider !== active) {
+        backends.get(active)?.pause();
+        active = track.provider;
+      }
+      const b = audio();
+      if (!b.attach) return;
+      original = null;
+      b.attach(track.url, position, track.duration ?? 0, playing);
+      set({ queue: [track], index: 0, playing, position, duration: track.duration ?? 0, error: undefined });
+    },
+    /**
      * Adds tracks to the queue: they play after the current song and the songs queued before them, ahead of "Next up".
      * With `next` they go to the top of the queue instead: right after the current song, before the songs queued
      * earlier. With nothing loaded they are added at the end and the first one starts.

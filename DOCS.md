@@ -75,11 +75,17 @@ The play buttons of the bar and of a playlist page (`.bard-bar__play`) are colou
 
 ## Playing a playlist after the current song
 
-The setting _Play after the current song_ (Settings tab, `playAfterCurrent` in `bard.settings` next to `barEnabled`) makes the play buttons of playlist and album panels and of a playlist page continue after the current song (`player.playList` → `continueWith`) instead of replacing what plays. Their icon then has a line under the triangle (`bard.play-continue`). The right-click menu of a panel always offers both _Play_ and _Play after current song_.
+The setting _Play after the current song_ (Settings tab, a switch using the app's `switch` class; `playAfterCurrent` in `bard.settings` next to `barEnabled`) makes the play buttons of playlist and album panels and of a playlist page continue after the current song (`player.playList` → `continueWith`) instead of replacing what plays. Their icon then has a line under the triangle (`bard.play-continue`). The right-click menu of a panel always offers both _Play_ and _Play after current song_.
 
 ## The now-playing page
 
 Pressing the playback bar (anywhere that is not one of its buttons or sliders, or with Enter or Space on its track) opens the Music tab on the `playing` route (`ui/PlayingView.tsx`, pushed on the history like a playlist, so Back leaves it). It shows the current cover, the title and artist (or the error), the position slider, and every control of the bar: shuffle, previous, play / pause, next, repeat, stop, volume and a button to the queue. A Spotify song gets the artwork's colour behind it and the Spotify link, like the bar. Nothing playing shows a short note.
+
+On a phone (below 700 px) the bar is hidden while this page shows, because the page has every control; it is back on any other page. Wider windows keep it.
+
+## Music that already plays on the device
+
+Where Spotify is remote controlled (desktop and Android apps, mobile browsers), Bard asks Spotify once what the device plays (`GET /me/player`, `remoteNow` in `player/spotifyRemote.ts`) when it starts, when the Spotify login finishes and, for a song that is playing, when the app comes back to the front (at most every 30 s; `player/adoptRemote.ts`). A song found there becomes the current song of an empty player (`player.adopt` → backend `attach`): the bar and the now-playing page show it with its position, and the buttons control it, before anything is started in Bard. A paused song is only picked up at start; nothing is adopted when something is loaded already, when another device than the chosen one plays, or when Spotify does not answer. The browser build plays inside Bard and does not do this.
 
 ## Swiping songs
 
