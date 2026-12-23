@@ -174,6 +174,8 @@ export function PlayingView({ p = player, n = nav }: { p?: Player; n?: Nav }) {
         </div>
       )}
       <div
+        // A new song is a new element: it appears where it is, instead of gliding back from where the swipe left the old card.
+        key={`${s.index}:${track.id}`}
         className="bard-playing__turn"
         style={
           swipe.dx
