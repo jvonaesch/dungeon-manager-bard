@@ -1306,40 +1306,35 @@
 }
 
 /* ---- The now-playing page of the Music tab ---- */
-/* The card follows a sideways swipe by turning like a page: the neighbouring song's card (the preview) turns in from the
-   other side, so at the end of the swipe it faces front. Without a neighbour the card slides and an icon grows in. */
-.bard-playing {
-  perspective: 900px;
-}
-.bard-playing__slide--preview {
-  position: absolute;
-  inset: 20px 16px auto;
-  width: auto;
-  backface-visibility: hidden;
-  pointer-events: none;
-}
-.bard-playing__slide {
-  backface-visibility: hidden;
-}
-
-.bard-playing__slide {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 18px;
-  width: 100%;
-  transition: transform var(--duration);
-}
+/* The card follows a sideways swipe by turning like a page: the neighbouring song's card turns in from behind, laid out
+   exactly like the live card (both sit in the same grid cell), so at the end of the swipe it faces front and nothing
+   jumps. Without a neighbour the card slides and an icon grows in. */
 .bard-playing {
   position: relative;
+  display: grid;
   overflow: hidden;
   touch-action: pan-y;
+  perspective: 900px;
+  border-radius: var(--radius);
+}
+.bard-playing__turn {
+  grid-area: 1 / 1;
+  min-width: 0;
+  backface-visibility: hidden;
+  transition: transform var(--duration);
+}
+.bard-playing__slide {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 18px;
+  height: 100%;
+  box-sizing: border-box;
   padding: 20px 16px 28px;
   border-radius: var(--radius);
+}
+.bard-playing__slide--preview {
+  pointer-events: none;
 }
 .bard-playing__cover {
   width: min(100%, 40dvh, 28rem);

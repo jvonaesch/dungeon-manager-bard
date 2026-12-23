@@ -29,4 +29,4 @@
 - **Pressing play with Spotify closed** opens the Spotify app and starts the song there as soon as it is ready.
 - **Queuing songs or playing a playlist after the current song** keeps the progress of the song that plays: the new order is handed to Spotify just before the song ends, so nothing stutters.
 - **Songs no longer skip by themselves** between Spotify and local songs: a song that Spotify plays under another version of its link, or that it is still switching to, is not counted as ended.
-- **Swiping songs:** the icon now grows in from the side as you swipe. On the now-playing page you can swipe the whole card: right skips to the next song, left plays the one before again, and the neighbouring song's card turns in as you swipe.
+- **Swiping songs:** the icon now grows in from the side as you swipe. On the now-playing page you can swipe the whole card: right skips to the next song, left plays the one before again, and the neighbouring song's page turns in as you swipe.
