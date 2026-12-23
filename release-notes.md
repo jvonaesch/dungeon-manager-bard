@@ -14,3 +14,4 @@
 - **Several Bard tabs:** Ctrl+Shift on Bard's toolbar button opens one more tab next to the first (they share the music and the account); songs can be dragged from a playlist into the queue lists, also from one tab to another.
 - **A narrow tab** hides the album of each song so the title and artist keep the room.
 - **Swipe songs on a touch screen:** right adds the song to the queue, left plays it next.
+- **Phone: the playback bar has no queue button** any more (the Queue tab is one tap away in the Music tab).
