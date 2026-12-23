@@ -442,3 +442,32 @@ describe('Spotify remote backend: no false ends', () => {
     expect(t.events.some((e) => e.type === 'ended')).toBe(false);
   });
 });
+
+describe('Spotify remote backend: skipping back quickly', () => {
+  it('does not follow the device to the song it still shows from before the commands', async () => {
+    const events: BackendEvent[] = [];
+    const backend = createSpotifyRemoteBackend({
+      // The device is slow: it still plays song X (where the user started) after two quick skips back.
+      request: (async (path: string) =>
+        path === '/me/player'
+          ? { is_playing: true, progress_ms: 5000, item: { uri: 'spotify:track:x', duration_ms: 200000 } }
+          : undefined) as never,
+      device: () => '',
+      pollMs: 5,
+      tickMs: 5,
+      settleMs: 10_000,
+    });
+    backend.on((e) => events.push(e));
+    backend.loadRun?.(['spotify:track:x', 'spotify:track:y']);
+    await backend.play();
+    // Back once: the run starts with the song before X, X follows it.
+    backend.loadRun?.(['spotify:track:w', 'spotify:track:x', 'spotify:track:y']);
+    await backend.play();
+    // Back again: one more song before.
+    backend.loadRun?.(['spotify:track:v', 'spotify:track:w', 'spotify:track:x', 'spotify:track:y']);
+    await backend.play();
+    await wait(80);
+    expect(events.some((e) => e.type === 'advanced')).toBe(false);
+    expect(events.some((e) => e.type === 'ended')).toBe(false);
+  });
+});

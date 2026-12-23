@@ -137,8 +137,8 @@ export function createSpotifyRemoteBackend(deps: RemoteDeps = {}): AudioBackend 
   let nextRun: string[] | null = null;
   /** When the last command that starts a song was sent: the device needs a moment to follow, see `SETTLE_MS`. */
   let commandAt = 0;
-  /** The song that played before that command (a device that is still switching shows it for a moment). */
-  let previous = '';
+  /** The songs that played just before that command(s): a device that is still switching shows one of them for a moment. */
+  const recent = new Set<string>();
   /** Polls in a row that said the song is over (it must be said twice before Bard believes it). */
   let overPolls = 0;
   /** The run was replaced while paused: the next play sends it again, from the saved position. */
@@ -226,7 +226,7 @@ export function createSpotifyRemoteBackend(deps: RemoteDeps = {}): AudioBackend 
       return;
     }
     run = urls.slice(1);
-    previous = current;
+    if (current) recent.add(current);
     current = run[0];
     basePos = 0;
     baseAt = Date.now();
@@ -245,10 +245,15 @@ export function createSpotifyRemoteBackend(deps: RemoteDeps = {}): AudioBackend 
     try {
       const s = await request<PlayerStateAnswer | undefined>('/me/player');
       if (!playing || !current) return;
-      duration = (s?.item?.duration_ms ?? 0) / 1000;
-      const position = (s?.progress_ms ?? 0) / 1000;
       // A song relinked for the user's market has another URI than the one sent: `linked_from` names the original.
       const itemUri = s?.item ? (s.item.linked_from?.uri ?? s.item.uri) : '';
+      const settling = Date.now() - commandAt < (deps.settleMs ?? SETTLE_MS);
+      if (!settling) recent.clear();
+      // Still showing a song from before the last command(s), e.g. after skipping back twice quickly: the device is
+      // switching. It must not be taken for the device moving on by itself to that song (it is in the run again).
+      if (settling && itemUri !== current && recent.has(itemUri)) return;
+      duration = (s?.item?.duration_ms ?? 0) / 1000;
+      const position = (s?.progress_ms ?? 0) / 1000;
       // The device went on by itself before the waiting run was sent: send it now instead of following the old one.
       if (nextRun && s?.item && itemUri !== current) {
         await flushRun();
@@ -267,8 +272,8 @@ export function createSpotifyRemoteBackend(deps: RemoteDeps = {}): AudioBackend 
       const stopped = !!s && !s.is_playing && (position === 0 || (duration > 0 && position >= duration - 1.5));
       rateLimited = 0;
       // Only the old song or a start state is the device still switching; any other song, or a real end, counts at once.
-      const switching = itemUri === previous || (!!s && !s.is_playing && position === 0);
-      if ((other || stopped) && switching && Date.now() - commandAt < (deps.settleMs ?? SETTLE_MS)) {
+      const switching = recent.has(itemUri) || (!!s && !s.is_playing && position === 0);
+      if ((other || stopped) && switching && settling) {
         // A device that is still switching to the song just sent shows the old state for a moment: not the end.
         return;
       }
@@ -378,7 +383,7 @@ export function createSpotifyRemoteBackend(deps: RemoteDeps = {}): AudioBackend 
       if (pending) {
         const uri = pending;
         pending = '';
-        previous = current;
+        if (current) recent.add(current);
         current = uri;
         basePos = 0;
         baseAt = 0;
