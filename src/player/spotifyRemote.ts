@@ -5,6 +5,9 @@ import type { AudioBackend, BackendEvent, Track } from './types';
 
 const DEVICE_KEY = 'bard.spotify.device';
 
+/** How long after a play command a different or stopped state is not taken as the end of the song, in milliseconds. */
+const SETTLE_MS = 6000;
+
 export interface SpotifyDevice {
   id: string;
   name: string;
@@ -46,7 +49,7 @@ export async function listDevices(request: typeof spotifyRequest = spotifyReques
 interface PlayerStateAnswer {
   is_playing: boolean;
   progress_ms: number | null;
-  item?: { uri: string; duration_ms: number; name?: string } | null;
+  item?: { uri: string; duration_ms: number; name?: string; linked_from?: { uri?: string } } | null;
   device?: { id: string | null; name: string };
 }
 
@@ -96,6 +99,8 @@ export interface RemoteDeps {
   /** How long to wait for Spotify to show up as a device after opening it, and how often to look, in milliseconds. */
   launchWaitMs?: number;
   launchEveryMs?: number;
+  /** How long after a play command the state is not taken as the end of the song (default 6000), in milliseconds. */
+  settleMs?: number;
   /** A changed run waits for the end of the song when more than this many seconds are left (default 3), and is sent this many seconds before the end (default 1.2). */
   waitUnderS?: number;
   endBeforeS?: number;
@@ -130,6 +135,12 @@ export function createSpotifyRemoteBackend(deps: RemoteDeps = {}): AudioBackend 
    * over, so it is sent between songs and the song does not stutter. Null: nothing waits.
    */
   let nextRun: string[] | null = null;
+  /** When the last command that starts a song was sent: the device needs a moment to follow, see `SETTLE_MS`. */
+  let commandAt = 0;
+  /** The song that played before that command (a device that is still switching shows it for a moment). */
+  let previous = '';
+  /** Polls in a row that said the song is over (it must be said twice before Bard believes it). */
+  let overPolls = 0;
   /** The run was replaced while paused: the next play sends it again, from the saved position. */
   let resend = false;
   let current = '';
@@ -174,6 +185,7 @@ export function createSpotifyRemoteBackend(deps: RemoteDeps = {}): AudioBackend 
    * longer than the limit; then the original error is shown.
    */
   async function putPlay(body?: unknown) {
+    commandAt = Date.now();
     const send = (deviceId?: string) =>
       request<void>(`/me/player/play${deviceId ? `?device_id=${encodeURIComponent(deviceId)}` : query({})}`, {
         method: 'PUT',
@@ -214,11 +226,14 @@ export function createSpotifyRemoteBackend(deps: RemoteDeps = {}): AudioBackend 
       return;
     }
     run = urls.slice(1);
+    previous = current;
     current = run[0];
     basePos = 0;
     baseAt = Date.now();
     duration = 0;
     holdUntil = Date.now() + 2000;
+    lastPoll = Date.now();
+    overPolls = 0;
     emit({ type: 'advanced', url: current });
     await quietly(putPlay({ uris: run }));
   }
@@ -232,29 +247,44 @@ export function createSpotifyRemoteBackend(deps: RemoteDeps = {}): AudioBackend 
       if (!playing || !current) return;
       duration = (s?.item?.duration_ms ?? 0) / 1000;
       const position = (s?.progress_ms ?? 0) / 1000;
+      // A song relinked for the user's market has another URI than the one sent: `linked_from` names the original.
+      const itemUri = s?.item ? (s.item.linked_from?.uri ?? s.item.uri) : '';
       // The device went on by itself before the waiting run was sent: send it now instead of following the old one.
-      if (nextRun && s?.item && s.item.uri !== current) {
+      if (nextRun && s?.item && itemUri !== current) {
         await flushRun();
         return;
       }
       // The device may have gone on to the next song of the run by itself.
-      if (s?.item && s.item.uri !== current) {
+      if (s?.item && itemUri !== current) {
         const at = run.indexOf(current);
-        if (at >= 0 && run.indexOf(s.item.uri, at + 1) > at) {
-          current = s.item.uri;
+        if (at >= 0 && run.indexOf(itemUri, at + 1) > at) {
+          current = itemUri;
           emit({ type: 'advanced', url: current });
         }
       }
-      const other = !s?.item || s.item.uri !== current;
+      const other = !s?.item || itemUri !== current;
       // Over: something else is playing now, or the track stopped at its start/end (the Web API has no "ended").
       const stopped = !!s && !s.is_playing && (position === 0 || (duration > 0 && position >= duration - 1.5));
       rateLimited = 0;
+      // Only the old song or a start state is the device still switching; any other song, or a real end, counts at once.
+      const switching = itemUri === previous || (!!s && !s.is_playing && position === 0);
+      if ((other || stopped) && switching && Date.now() - commandAt < (deps.settleMs ?? SETTLE_MS)) {
+        // A device that is still switching to the song just sent shows the old state for a moment: not the end.
+        return;
+      }
+      if ((other || stopped) && ++overPolls < 2) {
+        // One odd answer (a switch in progress, a stale state) must not skip a song: ask again soon.
+        lastPoll = Date.now() - (pollMs - Math.min(1500, pollMs));
+        return;
+      }
       if (other || stopped) {
+        overPolls = 0;
         current = '';
         playing = false;
         nextRun = null;
         emit({ type: 'ended' });
       } else {
+        overPolls = 0;
         basePos = position;
         baseAt = Date.now();
         emit({ type: 'time', position, duration });
@@ -303,11 +333,13 @@ export function createSpotifyRemoteBackend(deps: RemoteDeps = {}): AudioBackend 
     load(uri) {
       pending = uri;
       nextRun = null;
+      resend = false;
       run = [];
     },
     loadRun(urls) {
       pending = urls[0];
       nextRun = null;
+      resend = false;
       run = urls;
     },
     reloadRun(urls, position) {
@@ -346,6 +378,7 @@ export function createSpotifyRemoteBackend(deps: RemoteDeps = {}): AudioBackend 
       if (pending) {
         const uri = pending;
         pending = '';
+        previous = current;
         current = uri;
         basePos = 0;
         baseAt = 0;
