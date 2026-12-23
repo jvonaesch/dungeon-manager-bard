@@ -39,7 +39,7 @@ describe('Spotify remote backend', () => {
     backend.pause();
     await backend.play();
     backend.seek(12.5);
-    await wait(5);
+    await wait(40); // well past the 1 ms debounce, also on a slow runner
     expect(calls.map((c) => c.path).filter((p) => p !== '/me/player')).toEqual([
       '/me/player/play?device_id=dev1',
       '/me/player/pause?device_id=dev1',
@@ -54,7 +54,7 @@ describe('Spotify remote backend', () => {
     backend.load('spotify:track:a');
     await backend.play();
     backend.setVolume(0.5);
-    await wait(5);
+    await wait(40); // well past the 1 ms debounce, also on a slow runner
     expect(calls.map((c) => c.path).filter((p) => p !== '/me/player')).toEqual([
       '/me/player/play',
       '/me/player/volume?volume_percent=50',
