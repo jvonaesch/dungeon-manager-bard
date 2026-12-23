@@ -24,3 +24,4 @@
 - **The Music tab's settings** use switches instead of checkboxes.
 - **The playback device dropdown** (and the folder dropdown of playlists) now look like the rest of the app.
 - **On a phone** the playback bar hides while the now-playing page is open.
+- **Spotify plays its own sequence.** Spotify songs that follow each other in the queue are handed to Spotify to play in order, so music keeps going with the screen off. A local file in the queue still plays at its place: Spotify plays its songs up to it, then Bard plays the file.

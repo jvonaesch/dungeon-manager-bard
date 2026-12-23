@@ -102,6 +102,10 @@ export function createSpotifyRemoteBackend(deps: RemoteDeps = {}): AudioBackend 
   const emit = (e: BackendEvent) => listeners.forEach((l) => l(e));
 
   let pending = '';
+  /** The songs the device plays after each other (the first is the current one when it starts); empty: one song. */
+  let run: string[] = [];
+  /** The run was replaced while paused: the next play sends it again, from the saved position. */
+  let resend = false;
   let current = '';
   let playing = false;
   let busy = false;
@@ -152,6 +156,14 @@ export function createSpotifyRemoteBackend(deps: RemoteDeps = {}): AudioBackend 
       if (!playing || !current) return;
       duration = (s?.item?.duration_ms ?? 0) / 1000;
       const position = (s?.progress_ms ?? 0) / 1000;
+      // The device may have gone on to the next song of the run by itself.
+      if (s?.item && s.item.uri !== current) {
+        const at = run.indexOf(current);
+        if (at >= 0 && run.indexOf(s.item.uri, at + 1) > at) {
+          current = s.item.uri;
+          emit({ type: 'advanced', url: current });
+        }
+      }
       const other = !s?.item || s.item.uri !== current;
       // Over: something else is playing now, or the track stopped at its start/end (the Web API has no "ended").
       const stopped = !!s && !s.is_playing && (position === 0 || (duration > 0 && position >= duration - 1.5));
@@ -204,6 +216,27 @@ export function createSpotifyRemoteBackend(deps: RemoteDeps = {}): AudioBackend 
   return {
     load(uri) {
       pending = uri;
+      run = [];
+    },
+    loadRun(urls) {
+      pending = urls[0];
+      run = urls;
+    },
+    reloadRun(urls, position) {
+      // Only a run that is loaded can change; the device keeps playing the current song until it is sent again.
+      if (!current || urls[0] !== current) return;
+      run = urls;
+      basePos = position;
+      baseAt = Date.now();
+      if (playing) {
+        void quietly(
+          request<void>(`/me/player/play${query({})}`, {
+            method: 'PUT',
+            body: { uris: urls, position_ms: Math.round(position * 1000) },
+          }),
+        );
+        holdUntil = Date.now() + 2000;
+      } else resend = true;
     },
     async play() {
       if (pending) {
@@ -214,11 +247,22 @@ export function createSpotifyRemoteBackend(deps: RemoteDeps = {}): AudioBackend 
         baseAt = 0;
         duration = 0;
         try {
-          await request<void>(`/me/player/play${query({})}`, { method: 'PUT', body: { uris: [uri] } });
+          await request<void>(`/me/player/play${query({})}`, {
+            method: 'PUT',
+            body: { uris: run.length > 1 && run[0] === uri ? run : [uri] },
+          });
         } catch (e) {
           current = '';
           throw e;
         }
+      } else if (resend) {
+        resend = false;
+        const position = baseAt ? basePos : 0;
+        await request<void>(`/me/player/play${query({})}`, {
+          method: 'PUT',
+          body: { uris: run, position_ms: Math.round(position * 1000) },
+        });
+        baseAt = Date.now();
       } else {
         await request<void>(`/me/player/play${query({})}`, { method: 'PUT' });
         baseAt = 0; // the position is read again at the next tick
@@ -229,6 +273,8 @@ export function createSpotifyRemoteBackend(deps: RemoteDeps = {}): AudioBackend 
     },
     attach(uri, position, length, isPlaying) {
       pending = '';
+      run = [];
+      resend = false;
       current = uri;
       basePos = position;
       baseAt = Date.now();
@@ -238,6 +284,10 @@ export function createSpotifyRemoteBackend(deps: RemoteDeps = {}): AudioBackend 
       if (isPlaying) ensureTimer();
     },
     pause() {
+      if (playing && baseAt) {
+        basePos += (Date.now() - baseAt) / 1000;
+        baseAt = Date.now();
+      }
       playing = false;
       void quietly(request<void>(`/me/player/pause${query({})}`, { method: 'PUT' }));
     },

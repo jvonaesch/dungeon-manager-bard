@@ -311,3 +311,46 @@ describe('adopting a song that already plays on the device', () => {
     expect(q.getState().queue).toHaveLength(1);
   });
 });
+
+describe('runs of Spotify songs the device plays by itself', () => {
+  const sp = (n: number): Track => ({ id: `s${n}`, provider: 'spotify', title: `S${n}`, url: `spotify:track:${n}` });
+  function runner() {
+    const f = fake();
+    const log: string[] = [];
+    const backend: AudioBackend = {
+      ...f.backend,
+      loadRun: (u) => void log.push(`run ${u.join(',')}`),
+      reloadRun: (u, pos) => void log.push(`reload ${u.join(',')} @${pos}`),
+    };
+    return { backend, log, emit: f.emit };
+  }
+  const urls = (...n: number[]) => n.map((i) => `spotify:track:${i}`).join(',');
+
+  it('hands consecutive Spotify songs to the device and stops the run at a local file', async () => {
+    const r = runner();
+    const p = createPlayer(() => r.backend, memoryStorage());
+    await p.playQueue([sp(1), sp(2), t(3), sp(4)]);
+    expect(r.log).toContain(`run ${urls(1, 2)}`);
+  });
+
+  it('follows the device to the next song, and plays the local file after the run', async () => {
+    const r = runner();
+    const p = createPlayer(() => r.backend, memoryStorage());
+    await p.playQueue([sp(1), sp(2), t(3)]);
+    r.emit({ type: 'advanced', url: 'spotify:track:2' });
+    expect(p.getState().index).toBe(1);
+    r.emit({ type: 'ended' });
+    expect(p.getState().index).toBe(2);
+  });
+
+  it('sends the run again when the songs to come change, and plays one by one when repeating one song', async () => {
+    const r = runner();
+    const p = createPlayer(() => r.backend, memoryStorage());
+    await p.playQueue([sp(1), sp(2)]);
+    p.enqueue([sp(9)], true);
+    expect(r.log.at(-1)).toBe(`reload ${urls(1, 9, 2)} @0`);
+    p.cycleRepeat();
+    p.cycleRepeat(); // repeat one
+    expect(r.log.at(-1)).toBe(`reload ${urls(1)} @0`);
+  });
+});

@@ -121,11 +121,50 @@ export function createPlayer(
             ...(state.error ? { error: undefined, playing: true } : {}),
           });
         } else if (e.type === 'error') set({ playing: false, error: e.message });
-        else player.next(true);
+        else if (e.type === 'advanced') {
+          // The device went on to the next song of its run: follow it (a song the user queued stops being "queued").
+          const at = state.queue.findIndex((t, i) => i > state.index && t.url === e.url);
+          if (at < 0) return;
+          const track = state.queue[at];
+          const queue = track.queued
+            ? state.queue.map((t, i) => (i === at ? { ...t, queued: false } : t))
+            : state.queue;
+          sentRun = sentRun.slice(Math.max(0, sentRun.indexOf(e.url)));
+          set({ queue, index: at, position: 0, duration: track.duration ?? 0, error: undefined });
+        } else player.next(true);
       });
     }
     return backend;
   };
+
+  /**
+   * The songs from `index` on that the device can play in its own order: the following songs of the same provider
+   * (a local file ends the run: Bard steps in there). Repeating one song or an end that must loop is Bard's job, so
+   * those play one by one.
+   */
+  function runFrom(index: number): string[] {
+    const first = state.queue[index];
+    if (!first?.url || !backends.get(first.provider)?.loadRun || state.repeat === 'one') return [];
+    const urls: string[] = [];
+    for (const t of state.queue.slice(index)) {
+      if (t.provider !== first.provider || !t.url) break;
+      urls.push(t.url);
+    }
+    return urls;
+  }
+  /** The run the device was last given (to know when it must be replaced). */
+  let sentRun: string[] = [];
+  /** The upcoming songs changed: tells the device to play the new run after the current song. */
+  function refreshRun() {
+    const track = state.queue[state.index];
+    if (!track?.url || track.provider !== active) return;
+    const b = backends.get(track.provider);
+    if (!b?.reloadRun) return;
+    const run = runFrom(state.index);
+    if (run.join('\n') === sentRun.join('\n')) return;
+    sentRun = run;
+    b.reloadRun(run.length > 1 ? run : [track.url], state.position);
+  }
 
   async function start(index: number) {
     let track = state.queue[index];
@@ -140,7 +179,10 @@ export function createPlayer(
     }
     set({ queue, index, position: 0, duration: track.duration ?? 0, error: undefined });
     const b = audio();
-    b.load(track.url);
+    const run = runFrom(index);
+    sentRun = run;
+    if (run.length > 1 && b.loadRun) b.loadRun(run);
+    else b.load(track.url);
     try {
       await b.play();
       if (state.queue[state.index] === track) set({ playing: true });
@@ -201,6 +243,7 @@ export function createPlayer(
       const o = index + 1;
       const queued = next ? 0 : queue.slice(o).filter((t) => t.queued).length;
       set({ queue: [...queue.slice(0, o + queued), ...added, ...queue.slice(o + queued)] });
+      refreshRun();
     },
     /**
      * Makes `tracks` the rest of the list ("Next up") after the song that plays now, which keeps playing: the songs
@@ -217,6 +260,7 @@ export function createPlayer(
       if (state.shuffle) original = new Map(fresh.map((t, i) => [t, i]));
       else original = null;
       set({ queue: [...head, ...queued, ...(state.shuffle ? shuffled(fresh) : fresh)] });
+      refreshRun();
     },
     toggle() {
       if (state.index < 0) return;
@@ -264,6 +308,7 @@ export function createPlayer(
     },
     cycleRepeat() {
       set({ repeat: state.repeat === 'off' ? 'all' : state.repeat === 'all' ? 'one' : 'off' });
+      refreshRun();
     },
     /**
      * Turns shuffle on or off. On: the songs still to come from the list ("Next up"; the user's own queue keeps its
@@ -279,11 +324,13 @@ export function createPlayer(
       if (on) {
         original = new Map(queue.map((t, i) => [t, i]));
         set({ shuffle: true, queue: [...head, ...queued, ...shuffled(rest)] });
+        refreshRun();
       } else {
         const before = original;
         original = null;
         const order = (t: Track) => before?.get(t) ?? Number.MAX_SAFE_INTEGER;
         set({ shuffle: false, queue: [...head, ...queued, ...[...rest].sort((a, b) => order(a) - order(b))] });
+        refreshRun();
       }
     },
     toggleShuffle() {
@@ -320,6 +367,7 @@ export function createPlayer(
       const target = list === 'queue' ? queued : next;
       target.splice(Math.max(0, Math.min(pos, target.length)), 0, { ...item, queued: list === 'queue' });
       set({ queue: [...queue.slice(0, o), ...queued, ...next] });
+      refreshRun();
     },
     /** Puts a new song (dragged in from a playlist) into "Your queue" or "Next up" at a position of that list. */
     insert(track: Track, list: 'queue' | 'next', pos: number) {
@@ -352,6 +400,7 @@ export function createPlayer(
     removeAt(i: number) {
       if (i === state.index) return;
       set({ queue: state.queue.filter((_, k) => k !== i), index: i < state.index ? state.index - 1 : state.index });
+      refreshRun();
     },
   };
   return player;

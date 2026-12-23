@@ -87,6 +87,10 @@ On a phone (below 700 px) the bar is hidden while this page shows, because the p
 
 Where Spotify is remote controlled (desktop and Android apps, mobile browsers), Bard asks Spotify once what the device plays (`GET /me/player`, `remoteNow` in `player/spotifyRemote.ts`) when it starts, when the Spotify login finishes and, for a song that is playing, when the app comes back to the front (at most every 30 s; `player/adoptRemote.ts`). A song found there becomes the current song of an empty player (`player.adopt` → backend `attach`): the bar and the now-playing page show it with its position, and the buttons control it, before anything is started in Bard. A paused song is only picked up at start; nothing is adopted when something is loaded already, when another device than the chosen one plays, or when Spotify does not answer. The browser build plays inside Bard and does not do this.
 
+## Spotify plays its own sequence
+
+With remote control, the songs of the queue that follow the current one and are Spotify songs are handed to the Spotify device as one run (`loadRun`: `PUT /me/player/play` with all their URIs), so Spotify plays them in order itself, also while the phone sleeps or Bard is in the background. Bard follows along (the backend sees the device move to the next URI and reports `advanced`). A local file ends the run: when Spotify has played the last song before it, Bard takes over and plays the file, then hands the following Spotify songs to Spotify again. When the songs to come change (add to queue, play next, drag, remove, shuffle), the run is sent again from the current position (`reloadRun`; the song may stutter for a moment). Repeating one song plays song by song, so Bard controls the repeat. The in-browser Spotify player (SDK) is unchanged.
+
 ## Swiping songs
 
 On a touch screen a song of a playlist or album can be swiped: to the right (past 64 px) it is added to the queue, to the left it is played next (`onSwipeRight` / `onSwipeLeft` of `TrackRow`, `useSwipe`). The row follows the finger and shows the matching icon; the first movement decides between a swipe and scrolling (`touch-action: pan-y`).

@@ -44,6 +44,13 @@ export interface AudioBackend {
   pause(): void;
   seek(seconds: number): void;
   setVolume(volume: number): void;
+  /**
+   * Hands the device a run of songs to play in its own order after this one (remote control only): `urls[0]` is the
+   * current song (as with `load`), the rest follow without Bard starting each. The backend reports each step as an
+   * `advanced` event. `reload` replaces the run while a song is loaded (the list changed), keeping the position.
+   */
+  loadRun?(urls: string[]): void;
+  reloadRun?(urls: string[], position: number): void;
   /** Takes over a track that already plays (or is paused) on the device, without starting anything (remote control only). */
   attach?(url: string, position: number, duration: number, playing: boolean): void;
   /** Subscribes to the backend's events; returns the unsubscribe function. */
@@ -51,4 +58,8 @@ export interface AudioBackend {
 }
 
 export type BackendEvent =
-  { type: 'time'; position: number; duration: number } | { type: 'ended' } | { type: 'error'; message: string };
+  | { type: 'time'; position: number; duration: number }
+  | { type: 'ended' }
+  /** The device went on to the next song of the run by itself (its `url`). */
+  | { type: 'advanced'; url: string }
+  | { type: 'error'; message: string };
