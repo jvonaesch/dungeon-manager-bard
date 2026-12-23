@@ -41,21 +41,25 @@ export function useLists(kinds: ListKind[], api: LibraryApi, cache: LibraryCache
   return { lists, error, loading: missing.length > 0 && !error };
 }
 
-/** What playing a playlist/album panel does: loads its first page and plays it. */
+/** What playing a playlist/album panel does: loads its first page and plays it (after the current song with that setting). */
 export function usePlayItem(p: Player, api: LibraryApi, onError: (message: string) => void) {
   return async (item: LibraryItem) => {
     try {
       const first = await api.tracks(item, 0);
-      if (first.items.length) await p.playQueue(first.items);
+      if (first.items.length) await p.playList(first.items);
     } catch (e) {
       onError((e as Error).message);
     }
   };
 }
 
-/** Adds all songs of a playlist/album panel to the end of the queue, or with `next` to the top of it (up to 500; it starts when nothing is loaded). */
+/**
+ * Adds all songs of a playlist/album panel to the end of the queue (`end`), to the top of it (`top`), or makes them the
+ * rest of the list after the current song (`continue`: what plays now keeps playing). Up to 500 songs; it starts when
+ * nothing is loaded.
+ */
 export function useQueueItem(p: Player, api: LibraryApi, onError: (message: string) => void) {
-  return async (item: LibraryItem, next = false) => {
+  return async (item: LibraryItem, how: 'end' | 'top' | 'continue' = 'end') => {
     try {
       const tracks: Track[] = [];
       for (let offset: number | null = 0, pages = 0; offset !== null && pages < 10; pages++) {
@@ -63,7 +67,9 @@ export function useQueueItem(p: Player, api: LibraryApi, onError: (message: stri
         tracks.push(...page.items);
         offset = page.next;
       }
-      if (tracks.length) p.enqueue(tracks, next);
+      if (!tracks.length) return;
+      if (how === 'continue') p.continueWith(tracks);
+      else p.enqueue(tracks, how === 'top');
     } catch (e) {
       onError((e as Error).message);
     }

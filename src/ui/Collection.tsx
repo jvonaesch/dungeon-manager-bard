@@ -96,11 +96,11 @@ export function Collection({ item, p = player, n, api }: { item: LibraryItem; p?
                 type="button"
                 className="mana-button bard-bar__play"
                 disabled={tracks.length === 0}
-                title={showsPause ? 'Pause' : 'Play'}
+                title={showsPause ? 'Pause' : s.playAfterCurrent ? 'Play after the current song' : 'Play'}
                 aria-label={showsPause ? 'Pause' : 'Play'}
-                onClick={() => (inThis ? p.toggle() : void p.playQueue(tracks))}
+                onClick={() => (inThis ? p.toggle() : void p.playList(tracks))}
               >
-                <AppIcon name={showsPause ? 'bard.pause' : 'bard.play'} />
+                <AppIcon name={showsPause ? 'bard.pause' : s.playAfterCurrent ? 'bard.play-continue' : 'bard.play'} />
               </button>
               <button
                 type="button"

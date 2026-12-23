@@ -19,3 +19,4 @@
 - **Phone: a bigger play button** in the playback bar.
 - **The play button and the position slider** are coloured like the dice button everywhere: the blue-to-purple gradient in a soft ring (with a glow), and the played part and handle of the slider in the same gradient.
 - **Now-playing page:** press the playback bar to open the Music tab on a page with the big cover and every control, including shuffle.
+- **Play after current song** in the right-click menu of a playlist or album: the song that plays keeps playing and the rest of the list (Next up) becomes that playlist. A new setting makes this what the play button of a playlist or album does (its icon then has a line under the triangle).

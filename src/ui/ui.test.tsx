@@ -329,6 +329,7 @@ describe('Music tab', () => {
       'Open',
       '|',
       'Play',
+      'Play after current song',
       'Play next',
       'Add to queue',
       '|',
@@ -340,6 +341,11 @@ describe('Music tab', () => {
     await act(async () => items.find((i) => i.label === 'Add to queue')!.onSelect!());
     expect(p.getState().queue.map((t) => t.id)).toEqual(['s9', 's3']);
     expect(p.getState().index).toBe(0); // what plays keeps playing
+    await act(async () => items.find((i) => i.label === 'Play after current song')!.onSelect!());
+    // The song that plays stays and the queued one stays in front; the playlist is the rest of the list after them.
+    expect(p.getState().queue.map((t) => t.id)).toEqual(['s9', 's3', 's3']);
+    expect(p.getState().queue.map((t) => !!t.queued)).toEqual([false, true, false]);
+    expect(p.getState().index).toBe(0);
     localStorage.clear();
   });
 
@@ -547,6 +553,27 @@ describe('Music tab', () => {
     await act(() => p.playQueue([{ ...track, duration: 200 }]));
     act(() => p.seek(50));
     expect(screen.getByLabelText('Position').style.getPropertyValue('--seek')).toBe('25%');
+  });
+
+  it('plays a playlist after the current song when the setting is on, with a different icon and a settings switch', async () => {
+    localStorage.clear();
+    signIn();
+    const p = createPlayer(backend, memoryStorage());
+    await act(() => p.playQueue([sp(9), sp(8)]));
+    const n = createNav();
+    render(<BardTab p={p} n={n} api={api} />);
+    const playButton = await screen.findByRole('button', { name: 'Play Tavern' });
+    expect(playButton).not.toHaveAttribute('title');
+    act(() => n.go({ page: 'settings' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /Play after the current song/ }));
+    expect(p.getState().playAfterCurrent).toBe(true);
+    act(() => n.go({ page: 'library' }));
+    const after = await screen.findByRole('button', { name: 'Play Tavern' });
+    expect(after).toHaveAttribute('title', 'Play after the current song'); // and its icon differs
+    await act(async () => void fireEvent.click(after));
+    expect(p.getState().queue.map((t) => t.id)).toEqual(['s9', 's3']); // s9 keeps playing, the rest is the playlist
+    expect(p.getState().index).toBe(0);
+    localStorage.clear();
   });
 
   it('shows the shared navigation in the first Bard tab only', async () => {

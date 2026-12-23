@@ -20,16 +20,24 @@ export interface PlayerState {
   shuffle: boolean;
   /** The setting: whether the playback bar may show at all (it shows while a track is loaded). */
   barEnabled: boolean;
+  /** The setting: the play button of a playlist or album plays it after the current song (see `continueWith`). */
+  playAfterCurrent: boolean;
   error?: string;
 }
 
 const SETTINGS_KEY = 'bard.settings';
 
-function loadBarEnabled(store: Pick<Storage, 'getItem'>): boolean {
+interface Settings {
+  barEnabled: boolean;
+  playAfterCurrent: boolean;
+}
+
+function loadSettings(store: Pick<Storage, 'getItem'>): Settings {
   try {
-    return (JSON.parse(store.getItem(SETTINGS_KEY) ?? '{}') as { barEnabled?: boolean }).barEnabled !== false;
+    const saved = JSON.parse(store.getItem(SETTINGS_KEY) ?? '{}') as Partial<Settings>;
+    return { barEnabled: saved.barEnabled !== false, playAfterCurrent: saved.playAfterCurrent === true };
   } catch {
-    return true;
+    return { barEnabled: true, playAfterCurrent: false };
   }
 }
 
@@ -67,6 +75,7 @@ const initial: PlayerState = {
   repeat: 'off',
   shuffle: false,
   barEnabled: true,
+  playAfterCurrent: false,
 };
 
 /**
@@ -78,7 +87,15 @@ export function createPlayer(
   makeBackend: (provider: string) => AudioBackend = backendFor,
   settings: Pick<Storage, 'getItem' | 'setItem'> = localStorage,
 ) {
-  let state: PlayerState = { ...initial, barEnabled: loadBarEnabled(settings) };
+  let state: PlayerState = { ...initial, ...loadSettings(settings) };
+  const saveSettings = (patch: Partial<Settings>) => {
+    try {
+      const { barEnabled, playAfterCurrent } = { ...state, ...patch };
+      settings.setItem(SETTINGS_KEY, JSON.stringify({ barEnabled, playAfterCurrent }));
+    } catch {
+      // Storage may be unavailable; the setting then lasts for this session only.
+    }
+  };
   const backends = new Map<string, AudioBackend>();
   let active = 'local';
   /** The order the list had before it was shuffled, to put the songs still to come back when shuffle goes off. */
@@ -169,6 +186,22 @@ export function createPlayer(
       const queued = next ? 0 : queue.slice(o).filter((t) => t.queued).length;
       set({ queue: [...queue.slice(0, o + queued), ...added, ...queue.slice(o + queued)] });
     },
+    /**
+     * Makes `tracks` the rest of the list ("Next up") after the song that plays now, which keeps playing: the songs
+     * queued with Add to queue stay in front of them, the old rest of the list goes. With shuffle on they are shuffled.
+     * With nothing loaded this is the same as playing them.
+     */
+    continueWith(tracks: Track[]) {
+      if (!tracks.length) return;
+      const { queue, index } = state;
+      if (index < 0) return player.playQueue(tracks);
+      const head = queue.slice(0, index + 1);
+      const queued = queue.slice(index + 1).filter((t) => t.queued);
+      const fresh = tracks.map((t) => ({ ...t, queued: false }));
+      if (state.shuffle) original = new Map(fresh.map((t, i) => [t, i]));
+      else original = null;
+      set({ queue: [...head, ...queued, ...(state.shuffle ? shuffled(fresh) : fresh)] });
+    },
     toggle() {
       if (state.index < 0) return;
       if (state.playing) {
@@ -242,12 +275,17 @@ export function createPlayer(
     },
     /** The setting that switches the playback bar on or off; it is remembered. */
     setBarEnabled(barEnabled: boolean) {
-      try {
-        settings.setItem(SETTINGS_KEY, JSON.stringify({ barEnabled }));
-      } catch {
-        // Storage may be unavailable; the setting then lasts for this session only.
-      }
+      saveSettings({ barEnabled });
       set({ barEnabled });
+    },
+    /** The setting that makes the play button of a playlist or album play it after the current song; remembered. */
+    setPlayAfterCurrent(playAfterCurrent: boolean) {
+      saveSettings({ playAfterCurrent });
+      set({ playAfterCurrent });
+    },
+    /** What the play button of a playlist or album does: replaces what plays, or with the setting continues after it. */
+    playList(tracks: Track[]) {
+      return state.playAfterCurrent ? player.continueWith(tracks) : player.playQueue(tracks);
     },
     /**
      * Moves a song after the current one (at queue position `from`) to place `pos` of the Queue (`queue`: the songs the
