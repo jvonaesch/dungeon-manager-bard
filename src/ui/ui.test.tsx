@@ -17,6 +17,7 @@ import { loadViewMode } from './libraryHooks';
 import { BardTab } from './BardTab';
 import { formatTime } from './format';
 import { PlaybackBar } from './PlaybackBar';
+import { PlayingView } from './PlayingView';
 import { createNav } from './nav';
 import type { LibraryApi } from '../providers/spotifyLibrary';
 import { QueueView } from './QueueView';
@@ -576,6 +577,49 @@ describe('Music tab', () => {
     swipe(-90); // left: right after the current song
     expect(ids()).toEqual(['s8', 's3', 's7', 's3', 's9']);
     localStorage.clear();
+  });
+
+  it('grows the swipe icon of a song in from its side while the finger moves', async () => {
+    localStorage.clear();
+    signIn();
+    const p = createPlayer(backend, memoryStorage());
+    const n = createNav();
+    render(<BardTab p={p} n={n} api={api} />);
+    act(() => n.go({ page: 'collection', item: pl }));
+    const row = (await screen.findByRole('button', { name: 'Play Song 3' })).closest('li')!;
+    fireEvent.touchStart(row, { touches: [{ clientX: 100, clientY: 50 }] });
+    fireEvent.touchMove(row, { touches: [{ clientX: 132, clientY: 52 }] });
+    const icon = row.querySelector<HTMLElement>('.bard-row__swipe--right')!;
+    expect(icon.style.getPropertyValue('--swipe')).toBe('0.5'); // half way to the 64 px that count
+    fireEvent.touchEnd(row);
+    expect(row.querySelector('.bard-row__swipe')).toBeNull();
+    localStorage.clear();
+  });
+
+  it('swipes the now-playing card: right skips, left plays the song before, sliders are left alone', async () => {
+    const p = createPlayer(backend, memoryStorage());
+    const songs = [1, 2, 3].map((i) => ({ ...track, id: `${i}`, title: `Song ${i}`, url: `u${i}` }));
+    await act(() => p.playQueue(songs, 1));
+    render(<PlayingView p={p} n={createNav()} />);
+    const card = screen.getByRole('region', { name: 'Now playing' });
+    const swipe = (to: number, target: Element = card) => {
+      fireEvent.touchStart(target, { touches: [{ clientX: 100, clientY: 50 }] });
+      fireEvent.touchMove(target, { touches: [{ clientX: 100 + to, clientY: 52 }] });
+      // The neighbouring song's card is turning in while the finger is down.
+      if (target === card && Math.abs(to) > 40)
+        expect(card.querySelector('.bard-playing__slide--preview')).toBeTruthy();
+      fireEvent.touchEnd(target);
+    };
+    swipe(90, screen.getByLabelText('Position')); // a slider is not a swipe
+    expect(p.getState().index).toBe(1);
+    swipe(30); // too short
+    expect(p.getState().index).toBe(1);
+    swipe(90);
+    expect(p.getState().index).toBe(2);
+    swipe(-90);
+    swipe(-90);
+    expect(p.getState().index).toBe(0);
+    expect(card.querySelector('.bard-playing__slide--preview')).toBeNull();
   });
 
   it('tells the position slider how much is played, for its gradient', async () => {

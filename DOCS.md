@@ -103,6 +103,8 @@ The remote backend decides from `GET /me/player` (every 5 s) that a song is over
 
 On a touch screen a song of a playlist or album can be swiped: to the right (past 64 px) it is added to the queue, to the left it is played next (`onSwipeRight` / `onSwipeLeft` of `TrackRow`, `useSwipe`). The row follows the finger and shows the matching icon; the first movement decides between a swipe and scrolling (`touch-action: pan-y`).
 
+The icon grows in from its side while the finger moves (`useSwipe` in `ui/useSwipe.ts` gives `progress`, 0 to 1 over the 64 px that count; CSS `--swipe`). The now-playing card swipes as a whole (not its sliders): right skips to the next song (`player.next`), left plays the song before again (`player.previousTrack`, whatever the position). While the finger is down the card turns like a page (`rotateY`) and the neighbouring song's card (cover, title, artist) turns in from the other side, so it faces front when the swipe counts; where there is no neighbouring song the card slides and an icon grows in instead.
+
 ## Several tabs
 
 Ctrl+Shift on the toolbar button opens one more Music tab (the app opens it to the right of the first). All tabs run in the same page, so the player, the queue and the Spotify session are shared. The first open tab uses the shared navigation (`nav` in `ui/nav.ts`, which the playback bar's queue button drives); every other tab has a navigation of its own (`claimNav`), and when the first closes the next one takes the shared one over. A song dragged from a playlist or album (`player/dragSong.ts`, a variable, since the tabs share the page) can be dropped into _Your queue_ or _Next up_ of the Queue page, also in another tab (`player.insert`). On the phone there is only one tab.
