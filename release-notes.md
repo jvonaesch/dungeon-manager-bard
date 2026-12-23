@@ -26,3 +26,5 @@
 - **On a phone** the playback bar hides while the now-playing page is open.
 - **Spotify plays its own sequence.** Spotify songs that follow each other in the queue are handed to Spotify to play in order, so music keeps going with the screen off. A local file in the queue still plays at its place: Spotify plays its songs up to it, then Bard plays the file.
 - **Spotify's upcoming songs** show in the queue's Next up by default when music was started in the Spotify app (or Next up would be empty).
+- **Pressing play with Spotify closed** opens the Spotify app and starts the song there as soon as it is ready.
+- **Queuing songs or playing a playlist after the current song** keeps the progress of the song that plays.

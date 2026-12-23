@@ -1,4 +1,5 @@
 import { SpotifyError, spotifyRequest } from '../providers/spotify';
+import { openSpotify } from '../ui/openSpotify';
 import { trackFromApi } from '../providers/spotifyLibrary';
 import type { AudioBackend, BackendEvent, Track } from './types';
 
@@ -90,6 +91,13 @@ export interface RemoteDeps {
   pollMs?: number;
   /** How often the position is reported to the player, in milliseconds. */
   tickMs?: number;
+  /** Opens the Spotify app when no device is found (default: the `spotify:` link). */
+  launch?: () => void;
+  /** How long to wait for Spotify to show up as a device after opening it, and how often to look, in milliseconds. */
+  launchWaitMs?: number;
+  launchEveryMs?: number;
+  /** How long after a resent run the position is set again, in milliseconds. */
+  resumeMs?: number;
   /** Seek and volume changes are sent once the slider has rested this long, in milliseconds. */
   debounceMs?: number;
 }
@@ -151,6 +159,34 @@ export function createSpotifyRemoteBackend(deps: RemoteDeps = {}): AudioBackend 
       }, debounceMs),
     );
   };
+
+  /**
+   * `PUT /me/player/play`. When Spotify is not open anywhere (no active device, or the chosen one is gone) the app is
+   * opened, and once it shows up as a device the command is sent to it. A page that is not in front may wait
+   * longer than the limit; then the original error is shown.
+   */
+  async function putPlay(body?: unknown) {
+    const send = (deviceId?: string) =>
+      request<void>(`/me/player/play${deviceId ? `?device_id=${encodeURIComponent(deviceId)}` : query({})}`, {
+        method: 'PUT',
+        ...(body === undefined ? {} : { body }),
+      });
+    try {
+      return await send();
+    } catch (e) {
+      if (!(e instanceof SpotifyError) || e.status !== 404) throw e;
+      (deps.launch ?? openSpotify)();
+      const until = Date.now() + (deps.launchWaitMs ?? 20000);
+      while (Date.now() < until) {
+        await new Promise((r) => setTimeout(r, deps.launchEveryMs ?? 1500));
+        const found = await listDevices(request).catch(() => []);
+        const chosen = device();
+        const target = found.find((d) => d.id === chosen) ?? found.find((d) => d.active) ?? found[0];
+        if (target) return await send(target.id);
+      }
+      throw e;
+    }
+  }
 
   const stopPolling = () => {
     clearInterval(timer);
@@ -239,13 +275,23 @@ export function createSpotifyRemoteBackend(deps: RemoteDeps = {}): AudioBackend 
       basePos = position;
       baseAt = Date.now();
       if (playing) {
-        void quietly(
-          request<void>(`/me/player/play${query({})}`, {
-            method: 'PUT',
-            body: { uris: urls, position_ms: Math.round(position * 1000) },
-          }),
-        );
+        void quietly(putPlay({ uris: urls, offset: { position: 0 }, position_ms: Math.round(position * 1000) }));
         holdUntil = Date.now() + 2000;
+        // Some devices start the song over when they get the run again: set the position once more when it plays.
+        if (position > 2) {
+          clearTimeout(waiting.get('resume'));
+          waiting.set(
+            'resume',
+            setTimeout(() => {
+              waiting.delete('resume');
+              if (!playing || current !== urls[0]) return;
+              const at = basePos + (Date.now() - baseAt) / 1000;
+              void quietly(
+                request<void>(`/me/player/seek${query({ position_ms: Math.round(at * 1000) })}`, { method: 'PUT' }),
+              );
+            }, deps.resumeMs ?? 1200),
+          );
+        }
       } else resend = true;
     },
     async play() {
@@ -257,10 +303,7 @@ export function createSpotifyRemoteBackend(deps: RemoteDeps = {}): AudioBackend 
         baseAt = 0;
         duration = 0;
         try {
-          await request<void>(`/me/player/play${query({})}`, {
-            method: 'PUT',
-            body: { uris: run.length > 1 && run[0] === uri ? run : [uri] },
-          });
+          await putPlay({ uris: run.length > 1 && run[0] === uri ? run : [uri] });
         } catch (e) {
           current = '';
           throw e;
@@ -268,13 +311,10 @@ export function createSpotifyRemoteBackend(deps: RemoteDeps = {}): AudioBackend 
       } else if (resend) {
         resend = false;
         const position = baseAt ? basePos : 0;
-        await request<void>(`/me/player/play${query({})}`, {
-          method: 'PUT',
-          body: { uris: run, position_ms: Math.round(position * 1000) },
-        });
+        await putPlay({ uris: run, offset: { position: 0 }, position_ms: Math.round(position * 1000) });
         baseAt = Date.now();
       } else {
-        await request<void>(`/me/player/play${query({})}`, { method: 'PUT' });
+        await putPlay();
         baseAt = 0; // the position is read again at the next tick
       }
       playing = true;
