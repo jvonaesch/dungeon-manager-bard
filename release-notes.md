@@ -15,3 +15,4 @@
 - **A narrow tab** hides the album of each song so the title and artist keep the room.
 - **Swipe songs on a touch screen:** right adds the song to the queue, left plays it next.
 - **Flatter buttons:** the small hexagon buttons (shuffle, queue, back…) show only their icon for now; hovering or switching on (shuffle) colours the icon.
+- **Phone: the playback bar has no queue button** any more (the Queue tab is one tap away in the Music tab).
