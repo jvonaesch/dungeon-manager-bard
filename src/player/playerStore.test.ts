@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { barVisible, createPlayer } from './playerStore';
-import { memoryStorage } from '../test/memoryStorage';
+import { memoryStorage, plainOrderStorage } from '../test/memoryStorage';
 import type { AudioBackend, BackendEvent, Track } from './types';
 
 function fake() {
@@ -24,7 +24,7 @@ const t = (n: number): Track => ({ id: `${n}`, provider: 'local', title: `T${n}`
 describe('player', () => {
   it('plays a queue and opens the bar', async () => {
     const f = fake();
-    const p = createPlayer(() => f.backend, memoryStorage());
+    const p = createPlayer(() => f.backend, plainOrderStorage());
     await p.playQueue([t(1), t(2)]);
     expect(p.getState()).toMatchObject({ index: 0, playing: true });
     expect(barVisible(p.getState())).toBe(true);
@@ -33,7 +33,7 @@ describe('player', () => {
 
   it('advances when a track ends and stops at the end', async () => {
     const f = fake();
-    const p = createPlayer(() => f.backend, memoryStorage());
+    const p = createPlayer(() => f.backend, plainOrderStorage());
     await p.playQueue([t(1), t(2)]);
     f.emit({ type: 'ended' });
     expect(p.getState().index).toBe(1);
@@ -43,7 +43,7 @@ describe('player', () => {
 
   it('repeats one or all', async () => {
     const f = fake();
-    const p = createPlayer(() => f.backend, memoryStorage());
+    const p = createPlayer(() => f.backend, plainOrderStorage());
     await p.playQueue([t(1), t(2)], 1);
     p.cycleRepeat();
     f.emit({ type: 'ended' });
@@ -55,7 +55,7 @@ describe('player', () => {
 
   it('toggles, seeks and clamps the volume', async () => {
     const f = fake();
-    const p = createPlayer(() => f.backend, memoryStorage());
+    const p = createPlayer(() => f.backend, plainOrderStorage());
     await p.playQueue([t(1)]);
     p.toggle();
     expect(p.getState().playing).toBe(false);
@@ -67,7 +67,7 @@ describe('player', () => {
 
   it('clears an error once the music keeps progressing', async () => {
     const f = fake();
-    const p = createPlayer(() => f.backend, memoryStorage());
+    const p = createPlayer(() => f.backend, plainOrderStorage());
     await p.playQueue([t(1)]);
     f.emit({ type: 'error', message: 'The Spotify login expired. Log in again.' });
     f.emit({ type: 'time', position: 21, duration: 166 });
@@ -76,7 +76,7 @@ describe('player', () => {
 
   it('reports backend errors', async () => {
     const f = fake();
-    const p = createPlayer(() => f.backend, memoryStorage());
+    const p = createPlayer(() => f.backend, plainOrderStorage());
     await p.playQueue([t(1)]);
     f.emit({ type: 'error', message: 'bad' });
     expect(p.getState()).toMatchObject({ playing: false, error: 'bad' });
@@ -101,7 +101,7 @@ describe('player', () => {
   it('uses one backend per provider and pauses the other when switching', async () => {
     const a = fake();
     const b = fake();
-    const p = createPlayer((provider) => (provider === 'spotify' ? b.backend : a.backend), memoryStorage());
+    const p = createPlayer((provider) => (provider === 'spotify' ? b.backend : a.backend), plainOrderStorage());
     await p.playQueue([t(1), { ...t(2), provider: 'spotify', url: 'spotify:track:2' }]);
     p.next();
     await Promise.resolve();
@@ -113,7 +113,7 @@ describe('player', () => {
 
   it('continues with a playlist after the current song: only next up is replaced', async () => {
     const f = fake();
-    const p = createPlayer(() => f.backend, memoryStorage());
+    const p = createPlayer(() => f.backend, plainOrderStorage());
     const ids = () => p.getState().queue.map((x) => x.id);
     p.continueWith([t(9)]); // nothing loaded: it plays
     await Promise.resolve();
@@ -140,7 +140,7 @@ describe('player', () => {
 
   it('plays a list after the current song with the setting, which is remembered next to the bar switch', async () => {
     const f = fake();
-    const store = memoryStorage();
+    const store = plainOrderStorage();
     const p = createPlayer(() => f.backend, store);
     await p.playQueue([t(1), t(2)], 0);
     await p.playList([t(5), t(6)]); // default: replaces what plays
@@ -156,7 +156,7 @@ describe('player', () => {
 
   it('queues songs ahead of next up, and moves them between the two lists', async () => {
     const f = fake();
-    const p = createPlayer(() => f.backend, memoryStorage());
+    const p = createPlayer(() => f.backend, plainOrderStorage());
     await p.playQueue([t(1), t(2), t(3), t(4)], 0);
     const ids = () => p.getState().queue.map((x) => x.id);
     const queued = () =>
@@ -205,7 +205,7 @@ describe('player', () => {
 
   it('starts the first song when queueing with nothing loaded', async () => {
     const f = fake();
-    const p = createPlayer(() => f.backend, memoryStorage());
+    const p = createPlayer(() => f.backend, plainOrderStorage());
     p.enqueue([t(1), t(2)]);
     await Promise.resolve();
     expect(p.getState()).toMatchObject({ index: 0 });
@@ -224,7 +224,7 @@ describe('dropProvider', () => {
       on: () => () => {},
     });
     const t = (id: string, provider: string) => ({ id, provider, title: id, url: `${provider}:${id}` });
-    const p = createPlayer(fake, memoryStorage());
+    const p = createPlayer(fake, plainOrderStorage());
     await p.playQueue([t('a', 'local'), t('b', 'spotify'), t('c', 'local')], 0);
     p.dropProvider('spotify');
     expect(p.getState().queue.map((x) => x.id)).toEqual(['a', 'c']);
@@ -244,7 +244,7 @@ describe('shuffle', () => {
 
   it('shuffles the songs still to come, keeps the played ones and the queue, and restores the order when switched off', async () => {
     const f = fake();
-    const p = createPlayer(() => f.backend, memoryStorage());
+    const p = createPlayer(() => f.backend, plainOrderStorage());
     await p.playQueue(list, 1);
     p.enqueue([mk(99)]);
     const before = ids(p);
@@ -259,9 +259,21 @@ describe('shuffle', () => {
     expect(p.getState().shuffle).toBe(false);
   });
 
+  it('is on by default, and what is chosen is remembered', async () => {
+    const store = memoryStorage();
+    const p = createPlayer(() => fake().backend, store);
+    expect(p.getState().shuffle).toBe(true);
+    await p.playQueue(list, 3);
+    expect(ids(p)[0]).toBe('4'); // the chosen song first, the rest shuffled
+    p.toggleShuffle();
+    expect(createPlayer(() => fake().backend, store).getState().shuffle).toBe(false);
+    p.toggleShuffle();
+    expect(createPlayer(() => fake().backend, store).getState().shuffle).toBe(true);
+  });
+
   it('starts a list with the chosen song and then plays the rest in random order while shuffle is on', async () => {
     const f = fake();
-    const p = createPlayer(() => f.backend, memoryStorage());
+    const p = createPlayer(() => f.backend, plainOrderStorage());
     p.toggleShuffle();
     await p.playQueue(list, 4);
     expect(p.getState().index).toBe(0);
@@ -271,7 +283,7 @@ describe('shuffle', () => {
 
   it('starts a list at a random song with shuffle on, at the first without', async () => {
     const f = fake();
-    const p = createPlayer(() => f.backend, memoryStorage());
+    const p = createPlayer(() => f.backend, plainOrderStorage());
     await p.playQueue(list);
     expect(ids(p)[0]).toBe('1');
     p.setShuffle(true);
@@ -294,7 +306,7 @@ describe('adopting a song that already plays on the device', () => {
       ...fake().backend,
       attach: (...a: unknown[]) => void log.push(`attach ${a.slice(0, 4).join(' ')}`),
     };
-    const p = createPlayer(() => backend, memoryStorage());
+    const p = createPlayer(() => backend, plainOrderStorage());
     p.adopt(spotifyTrack, 42, true);
     expect(p.getState()).toMatchObject({ index: 0, playing: true, position: 42, duration: 200 });
     expect(p.getState().queue).toEqual([spotifyTrack]);
@@ -304,11 +316,11 @@ describe('adopting a song that already plays on the device', () => {
 
   it('leaves a player alone that has something loaded, or a backend that cannot attach', async () => {
     const f = fake();
-    const p = createPlayer(() => f.backend, memoryStorage());
+    const p = createPlayer(() => f.backend, plainOrderStorage());
     p.adopt(spotifyTrack, 1, true); // no attach on this backend
     expect(p.getState().index).toBe(-1);
     const g = { ...fake().backend, attach() {} };
-    const q = createPlayer(() => g, memoryStorage());
+    const q = createPlayer(() => g, plainOrderStorage());
     await q.playQueue([t(1)]);
     q.adopt(spotifyTrack, 1, true);
     expect(q.getState().queue).toHaveLength(1);
@@ -331,14 +343,14 @@ describe('runs of Spotify songs the device plays by itself', () => {
 
   it('hands consecutive Spotify songs to the device and stops the run at a local file', async () => {
     const r = runner();
-    const p = createPlayer(() => r.backend, memoryStorage());
+    const p = createPlayer(() => r.backend, plainOrderStorage());
     await p.playQueue([sp(1), sp(2), t(3), sp(4)]);
     expect(r.log).toContain(`run ${urls(1, 2)}`);
   });
 
   it('follows the device to the next song, and plays the local file after the run', async () => {
     const r = runner();
-    const p = createPlayer(() => r.backend, memoryStorage());
+    const p = createPlayer(() => r.backend, plainOrderStorage());
     await p.playQueue([sp(1), sp(2), t(3)]);
     r.emit({ type: 'advanced', url: 'spotify:track:2' });
     expect(p.getState().index).toBe(1);
@@ -348,7 +360,7 @@ describe('runs of Spotify songs the device plays by itself', () => {
 
   it('sends the run again when the songs to come change, and plays one by one when repeating one song', async () => {
     const r = runner();
-    const p = createPlayer(() => r.backend, memoryStorage());
+    const p = createPlayer(() => r.backend, plainOrderStorage());
     await p.playQueue([sp(1), sp(2)]);
     p.enqueue([sp(9)], true);
     expect(r.log.at(-1)).toBe(`reload ${urls(1, 9, 2)} @0`);
@@ -361,7 +373,7 @@ describe('runs of Spotify songs the device plays by itself', () => {
 describe('previousTrack', () => {
   it('plays the song before again whatever the position, and restarts the first one', async () => {
     const f = fake();
-    const p = createPlayer(() => f.backend, memoryStorage());
+    const p = createPlayer(() => f.backend, plainOrderStorage());
     await p.playQueue([t(1), t(2), t(3)], 2);
     p.seek(50);
     p.previousTrack();
@@ -391,7 +403,7 @@ describe('the device plays something else in the middle of the run', () => {
 
   it('follows it when it is a song of the queue', async () => {
     const r = runner();
-    const p = createPlayer(() => r.backend, memoryStorage());
+    const p = createPlayer(() => r.backend, plainOrderStorage());
     await p.playQueue([sp(1), sp(2), sp(3), sp(4)]);
     r.emit({ type: 'external', url: 'spotify:track:3' });
     expect(p.getState()).toMatchObject({ index: 2, playing: true });
@@ -400,7 +412,7 @@ describe('the device plays something else in the middle of the run', () => {
 
   it('lets go (and does not stop the music) when it is not in the queue', async () => {
     const r = runner();
-    const p = createPlayer(() => r.backend, memoryStorage());
+    const p = createPlayer(() => r.backend, plainOrderStorage());
     await p.playQueue([sp(1), sp(2), sp(3)]);
     r.emit({ type: 'external', url: 'spotify:track:99' });
     expect(p.getState().index).toBe(-1);

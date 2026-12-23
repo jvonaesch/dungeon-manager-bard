@@ -16,7 +16,7 @@ export interface PlayerState {
   duration: number;
   volume: number;
   repeat: RepeatMode;
-  /** Shuffle: the songs still to come from the list ("Next up") play in random order. */
+  /** Shuffle: the songs still to come from the list ("Next up") play in random order. On unless switched off (remembered). */
   shuffle: boolean;
   /** The setting: whether the playback bar may show at all (it shows while a track is loaded). */
   barEnabled: boolean;
@@ -30,14 +30,19 @@ const SETTINGS_KEY = 'bard.settings';
 interface Settings {
   barEnabled: boolean;
   playAfterCurrent: boolean;
+  shuffle: boolean;
 }
 
 function loadSettings(store: Pick<Storage, 'getItem'>): Settings {
   try {
     const saved = JSON.parse(store.getItem(SETTINGS_KEY) ?? '{}') as Partial<Settings>;
-    return { barEnabled: saved.barEnabled !== false, playAfterCurrent: saved.playAfterCurrent === true };
+    return {
+      barEnabled: saved.barEnabled !== false,
+      playAfterCurrent: saved.playAfterCurrent === true,
+      shuffle: saved.shuffle !== false,
+    };
   } catch {
-    return { barEnabled: true, playAfterCurrent: false };
+    return { barEnabled: true, playAfterCurrent: false, shuffle: true };
   }
 }
 
@@ -73,7 +78,7 @@ const initial: PlayerState = {
   duration: 0,
   volume: 0.8,
   repeat: 'off',
-  shuffle: false,
+  shuffle: true,
   barEnabled: true,
   playAfterCurrent: false,
 };
@@ -90,8 +95,8 @@ export function createPlayer(
   let state: PlayerState = { ...initial, ...loadSettings(settings) };
   const saveSettings = (patch: Partial<Settings>) => {
     try {
-      const { barEnabled, playAfterCurrent } = { ...state, ...patch };
-      settings.setItem(SETTINGS_KEY, JSON.stringify({ barEnabled, playAfterCurrent }));
+      const { barEnabled, playAfterCurrent, shuffle } = { ...state, ...patch };
+      settings.setItem(SETTINGS_KEY, JSON.stringify({ barEnabled, playAfterCurrent, shuffle }));
     } catch {
       // Storage may be unavailable; the setting then lasts for this session only.
     }
@@ -364,12 +369,14 @@ export function createPlayer(
       const rest = upcoming.filter((t) => !t.queued);
       if (on) {
         original = new Map(queue.map((t, i) => [t, i]));
+        saveSettings({ shuffle: true });
         set({ shuffle: true, queue: [...head, ...queued, ...shuffled(rest)] });
         refreshRun();
       } else {
         const before = original;
         original = null;
         const order = (t: Track) => before?.get(t) ?? Number.MAX_SAFE_INTEGER;
+        saveSettings({ shuffle: false });
         set({ shuffle: false, queue: [...head, ...queued, ...[...rest].sort((a, b) => order(a) - order(b))] });
         refreshRun();
       }

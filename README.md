@@ -12,7 +12,7 @@ the music going while you use other tabs.
 - **Your Spotify library**: log in and browse your playlists, saved albums and Liked Songs; search them, open an album,
   playlist or artist and play any song.
 - **Playback bar**: play, pause, skip, repeat, position and volume at the bottom of the window. Press the bar to open a
-  **now-playing page** with the big cover and every control, including shuffle.
+  **now-playing page** with the big cover and every control, including shuffle (on by default).
 - **Queue**: add songs with _Add to queue_ or _Play next_ (right-click, or swipe a song on a phone) and drag them into
   the order you want.
 - **Local files**: add audio files to the queue and play them without any account.

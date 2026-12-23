@@ -7,7 +7,7 @@ vi.mock('@dungeon-manager/host', () => ({
 import { adoptRemotePlayback } from './adoptRemote';
 import { createPlayer } from './playerStore';
 import { remoteNow } from './spotifyRemote';
-import { memoryStorage } from '../test/memoryStorage';
+import { plainOrderStorage } from '../test/memoryStorage';
 import type { Track } from './types';
 
 const track: Track = { id: 's', provider: 'spotify', title: 'S', url: 'spotify:track:s' };
@@ -30,7 +30,7 @@ describe('showing what plays on the Spotify device', () => {
   });
 
   it('adopts a playing song, and a paused one only when asked for it', async () => {
-    const p = createPlayer(backend, memoryStorage());
+    const p = createPlayer(backend, plainOrderStorage());
     expect(await adoptRemotePlayback(p, true, async () => ({ track, position: 3, playing: false, upcoming: [] }))).toBe(
       false,
     );
@@ -42,7 +42,7 @@ describe('showing what plays on the Spotify device', () => {
   });
 
   it('does nothing when something is loaded, nothing plays, or Spotify fails', async () => {
-    const p = createPlayer(backend, memoryStorage());
+    const p = createPlayer(backend, plainOrderStorage());
     expect(await adoptRemotePlayback(p, false, async () => null)).toBe(false);
     expect(
       await adoptRemotePlayback(p, false, async () => {
@@ -60,7 +60,7 @@ describe('showing what plays on the Spotify device', () => {
 
   it("shows Spotify's own queue as Next up, also later for a song with nothing to come", async () => {
     const song = (n: number): Track => ({ id: `${n}`, provider: 'spotify', title: `S${n}`, url: `spotify:track:${n}` });
-    const p = createPlayer(backend, memoryStorage());
+    const p = createPlayer(backend, plainOrderStorage());
     await adoptRemotePlayback(p, false, async () => ({
       track: song(1),
       position: 0,
@@ -70,7 +70,7 @@ describe('showing what plays on the Spotify device', () => {
     expect(p.getState().queue.map((t) => t.id)).toEqual(['1', '2', '3']);
     expect(p.getState().queue[1].queued).toBe(false);
     // Another app started a new list: only the song that plays here with nothing to come is filled up.
-    const q = createPlayer(backend, memoryStorage());
+    const q = createPlayer(backend, plainOrderStorage());
     q.adopt(song(1), 0, true);
     await adoptRemotePlayback(q, false, async () => ({
       track: song(1),
@@ -80,7 +80,7 @@ describe('showing what plays on the Spotify device', () => {
     }));
     expect(q.getState().queue.map((t) => t.id)).toEqual(['1', '4']);
     // A different song plays on the device than here: left alone.
-    const r = createPlayer(backend, memoryStorage());
+    const r = createPlayer(backend, plainOrderStorage());
     r.adopt(song(1), 0, true);
     await adoptRemotePlayback(r, false, async () => ({
       track: song(9),
