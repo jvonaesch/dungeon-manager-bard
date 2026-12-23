@@ -416,8 +416,9 @@
 .bard-panel:focus-within .bard-panel__menu {
   opacity: 1;
 }
-.bard-move {
+.bard-select.bard-move {
   max-width: 9rem;
+  padding-block: 4px;
 }
 .bard-cover--mosaic {
   display: grid;
@@ -1344,4 +1345,52 @@
 }
 .bard-bar__track {
   cursor: pointer;
+}
+
+/* ---- Dropdowns ---- */
+/* A selector in the app's look: the raised frame of its buttons, a chevron of its own, the theme's focus ring. */
+.bard-select {
+  appearance: none;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 8px 38px 8px 14px;
+  border: var(--stroke) solid var(--color-border-strong);
+  border-radius: var(--radius);
+  background-color: var(--color-surface-raised);
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--color-text-muted) 50%),
+    linear-gradient(135deg, var(--color-text-muted) 50%, transparent 50%);
+  background-position:
+    calc(100% - 20px) 50%,
+    calc(100% - 14px) 50%;
+  background-size:
+    6px 6px,
+    6px 6px;
+  background-repeat: no-repeat;
+  color: var(--color-text-strong);
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition: border-color var(--duration) var(--ease);
+}
+.bard-select:hover,
+.bard-select:focus-visible {
+  border-color: var(--color-mana-1);
+}
+.bard-select:focus-visible {
+  outline-offset: 0;
+}
+.bard-select option {
+  background: var(--color-surface-raised);
+  color: var(--color-text-strong);
+}
+.bard-device {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+}
+.bard-device .bard-select {
+  flex: 1 1 auto;
+}
+.bard-device .secondary-button {
+  flex: none;
 }

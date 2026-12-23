@@ -1,4 +1,4 @@
-import { useEffect, type CSSProperties } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { openExtensionView } from '@dungeon-manager/host';
 import { barVisible, player, usePlayer, type Player } from '../player/playerStore';
 import { BARD_VIEW } from '../view';
@@ -19,6 +19,21 @@ const NO_COVER_BELOW = 420;
 const ROUND_LOGO_BELOW = 500;
 const NO_QUEUE_BELOW = 345;
 
+/** Whether the window has the phone layout (the same 700 px breakpoint as the styles). */
+function usePhoneLayout(): boolean {
+  const query = '(width < 700px)';
+  const [phone, setPhone] = useState(() => window.matchMedia?.(query).matches ?? false);
+  useEffect(() => {
+    const m = window.matchMedia?.(query);
+    if (!m) return;
+    const on = () => setPhone(m.matches);
+    on();
+    m.addEventListener('change', on);
+    return () => m.removeEventListener('change', on);
+  }, []);
+  return phone;
+}
+
 /**
  * The bar across the bottom of the whole window (a shell slot), shown while a track is loaded (switch it off in the
  * Music tab's settings): the track on the left, controls and position in the middle, queue and volume on the right.
@@ -36,7 +51,9 @@ export function PlaybackBar({ p = player, n = nav }: { p?: Player; n?: Nav }) {
   const noCover = width > 0 && width < NO_COVER_BELOW;
   const roundLogo = width > 0 && width < ROUND_LOGO_BELOW;
   const noQueue = width > 0 && width < NO_QUEUE_BELOW;
-  const visible = barVisible(s);
+  // On a phone the now-playing page has all the controls itself, so the bar steps aside while it shows.
+  const phone = usePhoneLayout();
+  const visible = barVisible(s) && !(phone && route.page === 'playing');
   // The strip around the bar (the host's, which may add padding under it) is painted like the bar, so the bar reaches the
   // bottom edge of the screen whatever the strip adds below it.
   useEffect(() => {
@@ -51,7 +68,7 @@ export function PlaybackBar({ p = player, n = nav }: { p?: Player; n?: Nav }) {
     if (n.getState().route.page !== 'playing') n.go({ page: 'playing' });
     void openExtensionView('bard', BARD_VIEW);
   };
-  if (!barVisible(s)) return null;
+  if (!visible) return null;
   return (
     <div
       ref={barRef}

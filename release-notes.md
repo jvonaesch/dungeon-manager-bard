@@ -20,3 +20,6 @@
 - **The play button and the position slider** are coloured like the dice button everywhere: the blue-to-purple gradient in a soft ring (with a glow), and the played part and handle of the slider in the same gradient.
 - **Now-playing page:** press the playback bar to open the Music tab on a page with the big cover and every control, including shuffle.
 - **Play after current song** in the right-click menu of a playlist or album: the song that plays keeps playing and the rest of the list (Next up) becomes that playlist. A new setting makes this what the play button of a playlist or album does (its icon then has a line under the triangle).
+- **Music that already plays on your Spotify device** shows up in Bard's bar and now-playing page as soon as Bard opens, so you can control it without starting a song here first.
+- **The playback device dropdown** (and the folder dropdown of playlists) now look like the rest of the app.
+- **On a phone** the playback bar hides while the now-playing page is open.

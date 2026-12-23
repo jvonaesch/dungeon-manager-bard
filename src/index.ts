@@ -8,6 +8,7 @@ import { BARD_ICONS } from './extensionIcons';
 import { BARD_VIEW } from './view';
 import { openExtensionView } from '@dungeon-manager/host';
 import { nav } from './ui/nav';
+import { watchRemotePlayback } from './player/adoptRemote';
 import { finishLoginFromUrl, lastLoginError } from './providers/spotify';
 
 // Back from Spotify's login page: finish the login (a no-op otherwise) and open the library (or show what went wrong).
@@ -16,6 +17,9 @@ void finishLoginFromUrl().then((done) => {
   nav.go({ page: 'library' });
   openExtensionView('bard', BARD_VIEW);
 });
+
+// Music that already plays on the user's Spotify device shows in the bar from the start (remote control only).
+watchRemotePlayback();
 
 /**
  * Bard: a music extension. A toolbar icon opens the Bard tab; the tab shows your Spotify library as panels, a queue and the settings. Music plays through a

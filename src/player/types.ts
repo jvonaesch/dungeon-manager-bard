@@ -44,6 +44,8 @@ export interface AudioBackend {
   pause(): void;
   seek(seconds: number): void;
   setVolume(volume: number): void;
+  /** Takes over a track that already plays (or is paused) on the device, without starting anything (remote control only). */
+  attach?(url: string, position: number, duration: number, playing: boolean): void;
   /** Subscribes to the backend's events; returns the unsubscribe function. */
   on(listener: (event: BackendEvent) => void): () => void;
 }

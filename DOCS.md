@@ -81,6 +81,12 @@ The setting _Play after the current song_ (Settings tab, `playAfterCurrent` in `
 
 Pressing the playback bar (anywhere that is not one of its buttons or sliders, or with Enter or Space on its track) opens the Music tab on the `playing` route (`ui/PlayingView.tsx`, pushed on the history like a playlist, so Back leaves it). It shows the current cover, the title and artist (or the error), the position slider, and every control of the bar: shuffle, previous, play / pause, next, repeat, stop, volume and a button to the queue. A Spotify song gets the artwork's colour behind it and the Spotify link, like the bar. Nothing playing shows a short note.
 
+On a phone (below 700 px) the bar is hidden while this page shows, because the page has every control; it is back on any other page. Wider windows keep it.
+
+## Music that already plays on the device
+
+Where Spotify is remote controlled (desktop and Android apps, mobile browsers), Bard asks Spotify once what the device plays (`GET /me/player`, `remoteNow` in `player/spotifyRemote.ts`) when it starts, when the Spotify login finishes and, for a song that is playing, when the app comes back to the front (at most every 30 s; `player/adoptRemote.ts`). A song found there becomes the current song of an empty player (`player.adopt` → backend `attach`): the bar and the now-playing page show it with its position, and the buttons control it, before anything is started in Bard. A paused song is only picked up at start; nothing is adopted when something is loaded already, when another device than the chosen one plays, or when Spotify does not answer. The browser build plays inside Bard and does not do this.
+
 ## Swiping songs
 
 On a touch screen a song of a playlist or album can be swiped: to the right (past 64 px) it is added to the queue, to the left it is played next (`onSwipeRight` / `onSwipeLeft` of `TrackRow`, `useSwipe`). The row follows the finger and shows the matching icon; the first movement decides between a swipe and scrolling (`touch-action: pan-y`).

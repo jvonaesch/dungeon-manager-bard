@@ -284,3 +284,30 @@ describe('shuffle', () => {
     expect([...starts].every((id) => list.some((x) => x.id === id))).toBe(true);
   });
 });
+
+describe('adopting a song that already plays on the device', () => {
+  const spotifyTrack: Track = { id: 's', provider: 'spotify', title: 'S', url: 'spotify:track:s', duration: 200 };
+
+  it('shows it as the current song without starting anything', () => {
+    const log: string[] = [];
+    const backend = { ...fake().backend, attach: (...a: unknown[]) => void log.push(`attach ${a.join(' ')}`) };
+    const p = createPlayer(() => backend, memoryStorage());
+    p.adopt(spotifyTrack, 42, true);
+    expect(p.getState()).toMatchObject({ index: 0, playing: true, position: 42, duration: 200 });
+    expect(p.getState().queue).toEqual([spotifyTrack]);
+    expect(log).toEqual(['attach spotify:track:s 42 200 true']);
+    expect(barVisible(p.getState())).toBe(true);
+  });
+
+  it('leaves a player alone that has something loaded, or a backend that cannot attach', async () => {
+    const f = fake();
+    const p = createPlayer(() => f.backend, memoryStorage());
+    p.adopt(spotifyTrack, 1, true); // no attach on this backend
+    expect(p.getState().index).toBe(-1);
+    const g = { ...fake().backend, attach() {} };
+    const q = createPlayer(() => g, memoryStorage());
+    await q.playQueue([t(1)]);
+    q.adopt(spotifyTrack, 1, true);
+    expect(q.getState().queue).toHaveLength(1);
+  });
+});

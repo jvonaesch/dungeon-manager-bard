@@ -1,5 +1,6 @@
 import { SpotifyError, spotifyRequest } from '../providers/spotify';
-import type { AudioBackend, BackendEvent } from './types';
+import { trackFromApi } from '../providers/spotifyLibrary';
+import type { AudioBackend, BackendEvent, Track } from './types';
 
 const DEVICE_KEY = 'bard.spotify.device';
 
@@ -46,6 +47,30 @@ interface PlayerStateAnswer {
   progress_ms: number | null;
   item?: { uri: string; duration_ms: number; name?: string } | null;
   device?: { id: string | null; name: string };
+}
+
+/** What plays on the user's Spotify device right now: the track, the position (seconds) and whether it is playing. */
+export interface RemoteNow {
+  track: Track;
+  position: number;
+  playing: boolean;
+}
+
+/**
+ * Asks Spotify what is playing (or paused) on the device Bard controls (`GET /me/player`), so Bard can show it before
+ * the user starts anything here. Null when nothing is loaded, it is not a song (an episode), or the chosen playback
+ * device is another one than the one that plays.
+ */
+export async function remoteNow(
+  request: typeof spotifyRequest = spotifyRequest,
+  chosen: string = chosenDevice(),
+): Promise<RemoteNow | null> {
+  const s = await request<(PlayerStateAnswer & { item?: unknown }) | undefined>('/me/player');
+  if (!s?.item) return null;
+  if (chosen && s.device?.id && s.device.id !== chosen) return null;
+  const track = trackFromApi(s.item as Parameters<typeof trackFromApi>[0]);
+  if (!track) return null;
+  return { track, position: (s.progress_ms ?? 0) / 1000, playing: s.is_playing };
 }
 
 export interface RemoteDeps {
@@ -201,6 +226,16 @@ export function createSpotifyRemoteBackend(deps: RemoteDeps = {}): AudioBackend 
       playing = true;
       lastPoll = Date.now();
       ensureTimer();
+    },
+    attach(uri, position, length, isPlaying) {
+      pending = '';
+      current = uri;
+      basePos = position;
+      baseAt = Date.now();
+      duration = length;
+      playing = isPlaying;
+      lastPoll = Date.now();
+      if (isPlaying) ensureTimer();
     },
     pause() {
       playing = false;
