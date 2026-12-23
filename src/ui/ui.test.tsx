@@ -512,6 +512,14 @@ describe('Music tab', () => {
     localStorage.clear();
   });
 
+  it('tells the position slider how much is played, for its gradient', async () => {
+    const p = createPlayer(backend, memoryStorage());
+    render(<PlaybackBar p={p} n={createNav()} />);
+    await act(() => p.playQueue([{ ...track, duration: 200 }]));
+    act(() => p.seek(50));
+    expect(screen.getByLabelText('Position').style.getPropertyValue('--seek')).toBe('25%');
+  });
+
   it('shows the shared navigation in the first Bard tab only', async () => {
     localStorage.clear();
     const shared = await import('./nav');

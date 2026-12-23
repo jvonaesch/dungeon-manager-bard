@@ -960,9 +960,19 @@
   opacity: 0.5;
   cursor: default;
 }
+/* Coloured like the app's Roll button (phone.css .phone-bar__roll) everywhere: the mana gradient inside a soft mana
+   ring, with its glow and the icon's shadow. The hexagon shape and the hover, press and focus behaviour stay. */
 .bard-bar__play {
+  --hex-edge: var(--color-mana-soft);
+  --hex-fill: linear-gradient(135deg, var(--color-mana-1), var(--color-mana-2));
+  --bard-hex-border: 3px;
   position: relative;
-  width: 38px;
+  width: 42px;
+  color: var(--color-on-mana);
+  filter: drop-shadow(0 4px 9px color-mix(in srgb, var(--color-mana-2) 45%, transparent));
+}
+.bard-bar__play .icon {
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.25));
 }
 /* The pin on pinned panels sits at the right end of the name line, in every view (never over the cover art): just
    the icon, no frame and no hover effect, since it takes no clicks. */
@@ -1031,6 +1041,61 @@
 .bard-bar input[type='range'] {
   accent-color: var(--color-mana-1);
 }
+/* The position slider in the play button's colours: the played part is the mana gradient (the width comes from
+   `--seek`, set by PlaybackBar), the thumb is a small gradient disc in a soft ring like the Roll button. */
+.bard-bar__seek input[type='range'] {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 20px;
+  background: transparent;
+  cursor: pointer;
+}
+.bard-bar__seek input[type='range']::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 3px;
+  background:
+    linear-gradient(90deg, var(--color-mana-1), var(--color-mana-2)) left / var(--seek, 0%) 100% no-repeat,
+    var(--color-border-strong);
+}
+.bard-bar__seek input[type='range']::-moz-range-track {
+  height: 6px;
+  border-radius: 3px;
+  background:
+    linear-gradient(90deg, var(--color-mana-1), var(--color-mana-2)) left / var(--seek, 0%) 100% no-repeat,
+    var(--color-border-strong);
+}
+.bard-bar__seek input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -4px;
+  border: 0;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--color-mana-1), var(--color-mana-2));
+  box-shadow: 0 0 0 3px var(--color-mana-soft);
+}
+.bard-bar__seek input[type='range']::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 0;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--color-mana-1), var(--color-mana-2));
+  box-shadow: 0 0 0 3px var(--color-mana-soft);
+}
+.bard-bar__seek input[type='range']:focus-visible {
+  outline: none;
+}
+.bard-bar__seek input[type='range']:focus-visible::-webkit-slider-thumb {
+  box-shadow:
+    0 0 0 3px var(--color-mana-soft),
+    0 0 0 5px var(--color-focus);
+}
+.bard-bar__seek input[type='range']:focus-visible::-moz-range-thumb {
+  box-shadow:
+    0 0 0 3px var(--color-mana-soft),
+    0 0 0 5px var(--color-focus);
+}
 .bard-bar__volume {
   width: 7rem;
 }
@@ -1060,21 +1125,14 @@
     grid-area: controls;
     gap: 4px;
   }
-  /* A bigger play button for the thumb (38 px elsewhere), coloured like the app's Roll button (phone.css
-     .phone-bar__roll): the mana gradient inside a soft mana ring, with its glow and the icon's shadow. The hexagon
-     shape and the hover, press and focus behaviour stay. */
+  /* A bigger play button for the thumb (42 px elsewhere), with a thicker ring like the Roll button's. */
   .bard-bar__play {
-    --hex-edge: var(--color-mana-soft);
-    --hex-fill: linear-gradient(135deg, var(--color-mana-1), var(--color-mana-2));
     --bard-hex-border: 4px;
     width: 54px;
-    color: var(--color-on-mana);
-    filter: drop-shadow(0 6px 12px color-mix(in srgb, var(--color-mana-2) 45%, transparent));
   }
   .bard-bar__play .icon {
     width: 24px;
     height: 24px;
-    filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.25));
   }
   .bard-bar__seek {
     grid-area: seek;
