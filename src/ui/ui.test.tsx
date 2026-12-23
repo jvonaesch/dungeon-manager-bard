@@ -590,8 +590,9 @@ describe('Music tab', () => {
     fireEvent.touchStart(row, { touches: [{ clientX: 100, clientY: 50 }] });
     fireEvent.touchMove(row, { touches: [{ clientX: 132, clientY: 52 }] });
     const area = row.querySelector<HTMLElement>('.bard-swipe--right')!;
-    expect(area.style.getPropertyValue('--swipe')).toBe('0.5'); // half way to the 64 px that count
-    expect(area.style.width).toBe('32px'); // as wide as the row has moved
+    expect(area.style.getPropertyValue('--swipe')).toBe('0.375'); // 24 of the 64 px that count (the first 8 are the slop)
+    expect(area.style.getPropertyValue('--dx')).toBe('24px'); // as wide as the row has moved
+    expect(row.querySelector('.bard-row__slide--swiping')).not.toBeNull();
     fireEvent.touchEnd(row);
     expect(row.querySelector('.bard-swipe')).toBeNull();
     localStorage.clear();

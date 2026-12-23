@@ -21,7 +21,7 @@ export function SwipeReveal({
     <span
       className={`bard-swipe bard-swipe--${dx > 0 ? 'right' : 'left'}`}
       aria-hidden="true"
-      style={{ '--swipe': progress, width: Math.abs(dx) } as CSSProperties}
+      style={{ '--swipe': progress, '--dx': `${Math.abs(dx)}px` } as CSSProperties}
     >
       <span className="bard-swipe__icon">
         <AppIcon name={icon} size={size} />

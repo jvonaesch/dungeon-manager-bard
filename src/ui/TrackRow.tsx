@@ -50,45 +50,53 @@ export function TrackRow({
           icon={swipe.dx > 0 ? 'bard.queue-add' : 'bard.queue-next'}
         />
       )}
-      <button
-        type="button"
-        className="bard-row__main"
-        aria-label={`Play ${track.title}`}
-        onClick={onPlay}
+      <div
+        className={`bard-row__slide${swipe.dx ? ' bard-row__slide--swiping' : ''}`}
         style={swipe.dx ? { transform: `translateX(${swipe.dx}px)`, transition: 'none' } : undefined}
-        {...hoverHandlers}
       >
-        {number !== undefined && (
-          <span className="bard-row__num">
-            <span className="bard-row__digit">{number}</span>
-            <span className="bard-row__play">
-              <AppIcon name="bard.play" />
-            </span>
-          </span>
-        )}
-        <span className="bard-row__title">
-          {number === undefined && (
-            <span className="mana-button bard-panel__play bard-row__hex" aria-hidden="true">
-              <AppIcon name="bard.play" />
+        <button
+          type="button"
+          className="bard-row__main"
+          aria-label={`Play ${track.title}`}
+          onClick={onPlay}
+          {...hoverHandlers}
+        >
+          {number !== undefined && (
+            <span className="bard-row__num">
+              <span className="bard-row__digit">{number}</span>
+              <span className="bard-row__play">
+                <AppIcon name="bard.play" />
+              </span>
             </span>
           )}
-          <span className="bard-row__cover">
-            {track.image ? <img src={track.image} alt="" width={48} height={48} /> : <span className="bard-row__art" />}
-          </span>
-          <span className="bard-row__text">
-            <strong ref={scrollTitle}>{track.title}</strong>
-            {(track.artist || track.explicit) && (
-              <span>
-                {track.explicit && <ExplicitBadge />}
-                {track.artist}
+          <span className="bard-row__title">
+            {number === undefined && (
+              <span className="mana-button bard-panel__play bard-row__hex" aria-hidden="true">
+                <AppIcon name="bard.play" />
               </span>
             )}
+            <span className="bard-row__cover">
+              {track.image ? (
+                <img src={track.image} alt="" width={48} height={48} />
+              ) : (
+                <span className="bard-row__art" />
+              )}
+            </span>
+            <span className="bard-row__text">
+              <strong ref={scrollTitle}>{track.title}</strong>
+              {(track.artist || track.explicit) && (
+                <span>
+                  {track.explicit && <ExplicitBadge />}
+                  {track.artist}
+                </span>
+              )}
+            </span>
           </span>
-        </span>
-        {showAlbum && <span className="bard-row__album">{track.album}</span>}
-        <span className="bard-row__time">{formatTime(track.duration ?? NaN)}</span>
-      </button>
-      {trailing}
+          {showAlbum && <span className="bard-row__album">{track.album}</span>}
+          <span className="bard-row__time">{formatTime(track.duration ?? NaN)}</span>
+        </button>
+        {trailing}
+      </div>
     </li>
   );
 }

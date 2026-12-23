@@ -3,6 +3,8 @@ import { useRef, useState, type TouchEvent } from 'react';
 /** How far a swipe must go to count, and how far the swiped thing follows the finger. */
 export const SWIPE_DISTANCE = 64;
 const SWIPE_MAX = 96;
+/** The first movement that decides sideways or not; the swipe starts from zero after it, so nothing jumps. */
+const SWIPE_SLOP = 8;
 
 /**
  * Swiping something sideways (touch screens): it follows the finger and, let go past the distance, runs the action of
@@ -31,9 +33,10 @@ export function useSwipe(right?: () => void, left?: () => void, ignore?: string)
           const mx = t.clientX - s.x;
           const my = t.clientY - s.y;
           // The first movement decides: sideways is a swipe, up and down is the page scrolling.
-          if (s.horizontal === null && Math.hypot(mx, my) > 8) s.horizontal = Math.abs(mx) > Math.abs(my);
+          if (s.horizontal === null && Math.hypot(mx, my) > SWIPE_SLOP) s.horizontal = Math.abs(mx) > Math.abs(my);
           if (!s.horizontal) return;
-          setDx(Math.max(-SWIPE_MAX, Math.min(SWIPE_MAX, mx < 0 && !left ? 0 : mx > 0 && !right ? 0 : mx)));
+          const moved = Math.sign(mx) * Math.max(0, Math.abs(mx) - SWIPE_SLOP);
+          setDx(Math.max(-SWIPE_MAX, Math.min(SWIPE_MAX, moved < 0 && !left ? 0 : moved > 0 && !right ? 0 : moved)));
         },
         onTouchEnd: () => {
           if (start.current?.horizontal) {
