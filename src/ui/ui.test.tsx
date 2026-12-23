@@ -590,14 +590,15 @@ describe('Music tab', () => {
     fireEvent.touchStart(row, { touches: [{ clientX: 100, clientY: 50 }] });
     fireEvent.touchMove(row, { touches: [{ clientX: 132, clientY: 52 }] });
     const area = row.querySelector<HTMLElement>('.bard-swipe--right')!;
-    expect(area.style.getPropertyValue('--swipe')).toBe('0.5'); // half way to the 64 px that count
-    expect(area.style.width).toBe('32px'); // as wide as the row has moved
+    expect(area.style.getPropertyValue('--swipe')).toBe('0.375'); // 24 of the 64 px that count (the first 8 are the slop)
+    expect(area.style.getPropertyValue('--dx')).toBe('24px'); // as wide as the row has moved
+    expect(row.querySelector('.bard-row__slide--swiping')).not.toBeNull();
     fireEvent.touchEnd(row);
     expect(row.querySelector('.bard-swipe')).toBeNull();
     localStorage.clear();
   });
 
-  it('swipes the now-playing card: right skips, left plays the song before, sliders are left alone', async () => {
+  it('swipes the now-playing card: left skips, right plays the song before, sliders are left alone', async () => {
     const p = createPlayer(backend, memoryStorage());
     const songs = [1, 2, 3].map((i) => ({ ...track, id: `${i}`, title: `Song ${i}`, url: `u${i}` }));
     await act(() => p.playQueue(songs, 1));
@@ -606,7 +607,7 @@ describe('Music tab', () => {
     const swipe = (to: number, target: Element = card) => {
       fireEvent.touchStart(target, { touches: [{ clientX: 100, clientY: 50 }] });
       fireEvent.touchMove(target, { touches: [{ clientX: 100 + to, clientY: 52 }] });
-      // The neighbouring song's card is turning in while the finger is down.
+      // The neighbouring song's card is sliding in while the finger is down.
       if (target === card && Math.abs(to) > 40)
         expect(card.querySelector('.bard-playing__slide--preview')).toBeTruthy();
       fireEvent.touchEnd(target);
@@ -615,10 +616,10 @@ describe('Music tab', () => {
     expect(p.getState().index).toBe(1);
     swipe(30); // too short
     expect(p.getState().index).toBe(1);
-    swipe(90);
+    swipe(-90);
     expect(p.getState().index).toBe(2);
-    swipe(-90);
-    swipe(-90);
+    swipe(90);
+    swipe(90);
     expect(p.getState().index).toBe(0);
     expect(card.querySelector('.bard-playing__slide--preview')).toBeNull();
   });

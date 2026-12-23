@@ -1274,10 +1274,23 @@
 /* ---- Swiping a song (touch): right adds it to the queue, left plays it next ---- */
 .bard-row {
   position: relative;
+  /* How far the row's sides are from the screen's borders (the tab's padding): a swiped row slides as one gray unit
+     from border to border and uncovers the gradient from the border. */
+  --swipe-bleed: 24px;
   touch-action: pan-y;
 }
-.bard-row__main {
+/* The row's content moves together (cover, text, time, remove button). While swiping it is a solid unit as wide as the tab. */
+.bard-row__slide {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
   transition: transform var(--duration);
+}
+.bard-row__slide--swiping {
+  margin-inline: calc(-1 * var(--swipe-bleed));
+  padding-inline: var(--swipe-bleed);
+  background: var(--color-surface-raised);
 }
 /* The area a swiped thing uncovers at its side (as wide as the swipe): the mana gradient of the play button, with the
    action's icon growing in. --swipe (0 to 1) is how far the swipe is towards counting. */
@@ -1288,17 +1301,19 @@
   display: flex;
   align-items: center;
   overflow: hidden;
-  padding-inline: 16px;
+  width: calc(var(--dx, 0px) + var(--swipe-bleed, 0px));
+  padding-inline: calc(16px + var(--swipe-bleed, 0px)) 16px;
   background: linear-gradient(135deg, var(--color-mana-1), var(--color-mana-2));
   color: var(--color-on-mana);
   pointer-events: none;
 }
 .bard-swipe--right {
-  left: 0;
+  left: calc(-1 * var(--swipe-bleed, 0px));
   justify-content: flex-start;
 }
 .bard-swipe--left {
-  right: 0;
+  right: calc(-1 * var(--swipe-bleed, 0px));
+  padding-inline: 16px calc(16px + var(--swipe-bleed, 0px));
   justify-content: flex-end;
 }
 .bard-swipe__icon {
@@ -1310,22 +1325,25 @@
 }
 
 /* ---- The now-playing page of the Music tab ---- */
-/* The card follows a sideways swipe by turning like a page: the neighbouring song's card turns in from behind, laid out
-   exactly like the live card (both sit in the same grid cell), so at the end of the swipe it faces front and nothing
-   jumps. Without a neighbour the card slides and an icon grows in. */
+/* The card follows a sideways swipe: swiped left it is pushed away and the next song's card shows from under it, swiped
+   right the previous song's card is pulled back over it from the left. Both sit in the same grid cell and are laid out
+   exactly like the live card, so at the end of the swipe nothing jumps. Without a neighbour the card slides a little and
+   an icon grows in. */
 .bard-playing {
   position: relative;
   display: grid;
   overflow: hidden;
   touch-action: pan-y;
-  perspective: 900px;
   border-radius: var(--radius);
 }
 .bard-playing__turn {
   grid-area: 1 / 1;
   min-width: 0;
-  backface-visibility: hidden;
   transition: transform var(--duration);
+}
+.bard-playing__turn--over {
+  z-index: 1;
+  box-shadow: 0 0 24px rgb(0 0 0 / 0.45);
 }
 .bard-playing__slide {
   display: flex;
