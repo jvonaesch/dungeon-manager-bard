@@ -357,3 +357,19 @@ describe('runs of Spotify songs the device plays by itself', () => {
     expect(r.log.at(-1)).toBe(`reload ${urls(1)} @0`);
   });
 });
+
+describe('previousTrack', () => {
+  it('plays the song before again whatever the position, and restarts the first one', async () => {
+    const f = fake();
+    const p = createPlayer(() => f.backend, memoryStorage());
+    await p.playQueue([t(1), t(2), t(3)], 2);
+    p.seek(50);
+    p.previousTrack();
+    expect(p.getState().index).toBe(1);
+    p.previousTrack();
+    expect(p.getState().index).toBe(0);
+    p.previousTrack();
+    expect(p.getState().index).toBe(0);
+    expect(f.log).toContain('seek 0');
+  });
+});

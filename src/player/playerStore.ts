@@ -316,6 +316,11 @@ export function createPlayer(
       if (state.position > 3 || state.index <= 0) return player.seek(0);
       void start(state.index - 1);
     },
+    /** The song before this one again (a swipe back), or this one from the start when it is the first. */
+    previousTrack() {
+      if (state.index <= 0) return player.seek(0);
+      void start(state.index - 1);
+    },
     seek(seconds: number) {
       audio().seek(seconds);
       set({ position: seconds });

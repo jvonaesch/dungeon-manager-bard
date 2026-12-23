@@ -1279,7 +1279,9 @@
 .bard-row__main {
   transition: transform var(--duration);
 }
-.bard-row__swipe {
+.bard-row__swipe,
+.bard-playing__swipe {
+  /* --swipe (0 to 1) is how far the swipe is towards counting: the icon grows in from its side as it goes. */
   position: absolute;
   inset-block: 0;
   display: flex;
@@ -1287,16 +1289,51 @@
   padding-inline: 16px;
   color: var(--color-mana, currentcolor);
   pointer-events: none;
+  opacity: var(--swipe, 1);
+  transform-origin: center;
 }
-.bard-row__swipe--right {
+.bard-row__swipe--right,
+.bard-playing__swipe--right {
   left: 0;
+  transform: translateX(calc((1 - var(--swipe, 1)) * -24px)) scale(calc(0.3 + 0.7 * var(--swipe, 1)));
+  transform-origin: left center;
 }
-.bard-row__swipe--left {
+.bard-row__swipe--left,
+.bard-playing__swipe--left {
   right: 0;
+  transform: translateX(calc((1 - var(--swipe, 1)) * 24px)) scale(calc(0.3 + 0.7 * var(--swipe, 1)));
+  transform-origin: right center;
 }
 
 /* ---- The now-playing page of the Music tab ---- */
+/* The card follows a sideways swipe by turning like a page: the neighbouring song's card (the preview) turns in from the
+   other side, so at the end of the swipe it faces front. Without a neighbour the card slides and an icon grows in. */
 .bard-playing {
+  perspective: 900px;
+}
+.bard-playing__slide--preview {
+  position: absolute;
+  inset: 20px 16px auto;
+  width: auto;
+  backface-visibility: hidden;
+  pointer-events: none;
+}
+.bard-playing__slide {
+  backface-visibility: hidden;
+}
+
+.bard-playing__slide {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  width: 100%;
+  transition: transform var(--duration);
+}
+.bard-playing {
+  position: relative;
+  overflow: hidden;
+  touch-action: pan-y;
   display: flex;
   flex-direction: column;
   align-items: center;
