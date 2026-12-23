@@ -186,6 +186,8 @@ export function createSpotifyRemoteBackend(deps: RemoteDeps = {}): AudioBackend 
    */
   async function putPlay(body?: unknown) {
     commandAt = Date.now();
+    // Every song just sent may show up in the device's state while it switches: not a reason to act on it.
+    for (const u of (body as { uris?: string[] } | undefined)?.uris ?? []) recent.add(u);
     const send = (deviceId?: string) =>
       request<void>(`/me/player/play${deviceId ? `?device_id=${encodeURIComponent(deviceId)}` : query({})}`, {
         method: 'PUT',
@@ -214,28 +216,30 @@ export function createSpotifyRemoteBackend(deps: RemoteDeps = {}): AudioBackend 
   };
 
   /** Sends the waiting run now: the device moves on to its first song after the current one, or the list is over. */
-  async function flushRun() {
+  async function flushRun(from?: { uri: string; position: number }) {
     const urls = nextRun;
     nextRun = null;
     if (!urls) return;
-    if (urls.length < 2) {
+    // The device already moved on (Bard was in the background): carry on from the song it plays, without going back.
+    const at = from ? urls.indexOf(from.uri, 1) : -1;
+    if (at < 0 && urls.length < 2) {
       // Nothing is to follow here: Bard decides (stop, or repeat the song). The device must not play its old next song.
       current = '';
       playing = false;
       emit({ type: 'ended' });
       return;
     }
-    run = urls.slice(1);
+    run = urls.slice(at > 0 ? at : 1);
     if (current) recent.add(current);
     current = run[0];
-    basePos = 0;
+    basePos = at > 0 && from ? from.position : 0;
     baseAt = Date.now();
     duration = 0;
     holdUntil = Date.now() + 2000;
     lastPoll = Date.now();
     overPolls = 0;
     emit({ type: 'advanced', url: current });
-    await quietly(putPlay({ uris: run }));
+    await quietly(putPlay({ uris: run, ...(at > 0 && from ? { position_ms: Math.round(from.position * 1000) } : {}) }));
   }
 
   async function poll() {
@@ -256,7 +260,7 @@ export function createSpotifyRemoteBackend(deps: RemoteDeps = {}): AudioBackend 
       const position = (s?.progress_ms ?? 0) / 1000;
       // The device went on by itself before the waiting run was sent: send it now instead of following the old one.
       if (nextRun && s?.item && itemUri !== current) {
-        await flushRun();
+        await flushRun({ uri: itemUri, position });
         return;
       }
       // The device may have gone on to the next song of the run by itself.
@@ -284,6 +288,18 @@ export function createSpotifyRemoteBackend(deps: RemoteDeps = {}): AudioBackend 
       }
       if (other || stopped) {
         overPolls = 0;
+        // Something that is not in the run plays while the run is still going (the song was changed in the Spotify
+        // app, or Bard was in the background and the device went on): it is not Bard's to interfere with.
+        const at = run.indexOf(current);
+        if (other && s?.item && s.is_playing && run.length > 1 && at >= 0 && at < run.length - 1) {
+          current = itemUri;
+          run = [];
+          nextRun = null;
+          basePos = position;
+          baseAt = Date.now();
+          emit({ type: 'external', url: itemUri });
+          return;
+        }
         current = '';
         playing = false;
         nextRun = null;
@@ -406,6 +422,15 @@ export function createSpotifyRemoteBackend(deps: RemoteDeps = {}): AudioBackend 
       playing = true;
       lastPoll = Date.now();
       ensureTimer();
+    },
+    release() {
+      // Bard lets go of the device: the music goes on there, Bard no longer controls or watches it.
+      current = '';
+      playing = false;
+      run = [];
+      nextRun = null;
+      resend = false;
+      stopPolling();
     },
     attach(uri, position, length, isPlaying, following = []) {
       pending = '';

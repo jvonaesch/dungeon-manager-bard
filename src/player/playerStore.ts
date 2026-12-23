@@ -131,6 +131,23 @@ export function createPlayer(
             : state.queue;
           sentRun = sentRun.slice(Math.max(0, sentRun.indexOf(e.url)));
           set({ queue, index: at, position: 0, duration: track.duration ?? 0, error: undefined });
+        } else if (e.type === 'external') {
+          // The device plays something else than Bard expected in the middle of the run: follow it when it is a song of
+          // the queue, otherwise let go (the bar goes away and the music goes on; it is shown again when Bard looks).
+          const at = state.queue.findIndex((t) => t.url === e.url);
+          if (at < 0) {
+            backend?.release?.();
+            set({ playing: false, position: 0, index: -1 });
+            return;
+          }
+          const track = state.queue[at];
+          const queue = track.queued
+            ? state.queue.map((t, i) => (i === at ? { ...t, queued: false } : t))
+            : state.queue;
+          const following = runFrom(at).slice(1);
+          sentRun = following.length ? [e.url, ...following] : [];
+          backend?.attach?.(e.url, 0, track.duration ?? 0, true, following);
+          set({ queue, index: at, position: 0, duration: track.duration ?? 0, playing: true, error: undefined });
         } else player.next(true);
       });
     }

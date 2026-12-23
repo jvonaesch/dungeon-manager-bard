@@ -51,6 +51,8 @@ export interface AudioBackend {
    */
   loadRun?(urls: string[]): void;
   reloadRun?(urls: string[], position: number): void;
+  /** Lets go of the device without stopping it (remote control only). */
+  release?(): void;
   /** Takes over a track that already plays (or is paused) on the device, without starting anything (remote control only). */
   attach?(url: string, position: number, duration: number, playing: boolean, following?: string[]): void;
   /** Subscribes to the backend's events; returns the unsubscribe function. */
@@ -62,4 +64,6 @@ export type BackendEvent =
   | { type: 'ended' }
   /** The device went on to the next song of the run by itself (its `url`). */
   | { type: 'advanced'; url: string }
+  /** Another song than expected plays in the middle of the run (changed on the device, or it went on while Bard was in the background). */
+  | { type: 'external'; url: string }
   | { type: 'error'; message: string };
