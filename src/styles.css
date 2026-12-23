@@ -863,13 +863,15 @@
     linear-gradient(135deg, var(--color-mana-1), color-mix(in srgb, var(--color-mana-1) 75%, var(--color-mana-2)))
   );
 }
-/* Quieter buttons (icon buttons, like the host's secondary buttons): the same hexagon, framed with the host's
-   secondary-button border and raised fill, the frame turning mana-coloured on hover, with no glow. */
+/* Quieter buttons (icon buttons): the same hexagon, but for now flat: no fill and no frame, only the icon shows.
+   Hover and the pressed state (shuffle on) turn the icon mana-coloured instead. The frame is the full hexagon behind a
+   fill inset by the border, so a transparent fill needs a transparent frame too. To bring the old look back set
+   --hex-edge to var(--color-border-strong) and --hex-fill to var(--color-surface-raised). */
 .icon-button.bard-hex {
   --bard-hex: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 115.47'%3E%3Cpolygon points='50,6.9 94,32.3 94,83.1 50,108.5 6,83.1 6,32.3' fill='black' stroke='black' stroke-width='12' stroke-linejoin='round'/%3E%3C/svg%3E");
   --bard-hex-border: var(--stroke);
-  --hex-edge: var(--color-border-strong);
-  --hex-fill: var(--color-surface-raised);
+  --hex-edge: transparent;
+  --hex-fill: transparent;
   position: relative;
   isolation: isolate;
   width: 30px;
@@ -882,8 +884,8 @@
 }
 .icon-button.bard-hex:hover:not(:disabled),
 .icon-button.bard-hex[aria-pressed='true'] {
-  --hex-edge: var(--color-mana-1);
   background: none;
+  color: var(--color-mana-1);
 }
 .icon-button.bard-hex:focus-visible {
   outline: none;
@@ -1058,6 +1060,14 @@
     grid-area: controls;
     gap: 4px;
   }
+  /* A bigger play button for the thumb (38 px elsewhere). */
+  .bard-bar__play {
+    width: 48px;
+  }
+  .bard-bar__play .icon {
+    width: 24px;
+    height: 24px;
+  }
   .bard-bar__seek {
     grid-area: seek;
     max-width: none;
@@ -1066,6 +1076,8 @@
     grid-area: side;
     justify-self: end;
   }
+  /* The Queue tab of the Music tab is enough on the phone. */
+  .bard-bar__queue,
   .bard-bar__volume,
   .bard-bar__controls > :first-child,
   .bard-bar__controls > :last-child {

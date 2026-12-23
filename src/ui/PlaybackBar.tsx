@@ -141,7 +141,7 @@ export function PlaybackBar({ p = player, n = nav }: { p?: Player; n?: Nav }) {
         {!noQueue && (
           <button
             type="button"
-            className="icon-button bard-hex"
+            className="icon-button bard-hex bard-bar__queue"
             title="Show queue"
             aria-label="Show queue"
             aria-pressed={route.page === 'queue'}
