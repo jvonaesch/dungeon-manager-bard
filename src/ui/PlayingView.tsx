@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { Track } from '../player/types';
 import { player, usePlayer, type Player } from '../player/playerStore';
 import { formatTime } from './format';
@@ -137,35 +137,71 @@ function Card({ p, n, s, track, live }: { p: Player; n: Nav; s: PlayerView; trac
   );
 }
 
+/** How long the finishing slide takes: the app's transition time (0 with reduced motion), read from the page's CSS. */
+function slideMs(el: HTMLElement | null): number {
+  const value = el ? getComputedStyle(el).getPropertyValue('--duration').trim() : '';
+  const n = parseFloat(value);
+  if (Number.isNaN(n)) return 200;
+  return value.endsWith('ms') ? n : n * 1000;
+}
+
 /**
  * The now-playing page of the Music tab (opened by pressing the playback bar): the current cover and title, the
  * position, and every control of the bar plus shuffle, with room to spare for thumbs. For a Spotify song the page takes
  * its colour from the artwork, like the bar (Spotify's guidelines). The whole card swipes (not its sliders): left
  * pushes the card away and plays the next song, which shows from under it; right pulls the song before back over it
- * from the left.
+ * from the left. The cards travel across the whole screen (not only inside the card's border), and let go far enough
+ * for the song to change, the slide finishes before the song does.
  */
 export function PlayingView({ p = player, n = nav }: { p?: Player; n?: Nav }) {
   const s = usePlayer(p);
   const track = s.queue[s.index];
+  const section = useRef<HTMLElement>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  // The slide that finishes after the finger let go far enough: its direction and the song it started at (once the
+  // song changes it is over, whatever else happens).
+  const [leave, setLeave] = useState<{ dir: 1 | -1; from: number } | null>(null);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  // The song a slide to a side leads to: right the one before, left the next one (the first again when repeating the list).
+  const neighbourTo = (dir: number): Track | undefined =>
+    dir > 0 ? s.queue[s.index - 1] : (s.queue[s.index + 1] ?? (s.repeat === 'all' ? s.queue[0] : undefined));
+  const finish = (dir: 1 | -1) => {
+    if (leave) return;
+    if (!neighbourTo(dir)) return void (dir > 0 ? p.previousTrack() : p.next());
+    setLeave({ dir, from: s.index });
+    timer.current = setTimeout(() => {
+      if (dir > 0) p.previousTrack();
+      else p.next();
+      setLeave(null);
+    }, slideMs(section.current));
+  };
   const swipe = useSwipe(
-    () => p.previousTrack(),
-    () => p.next(),
+    () => finish(1),
+    () => finish(-1),
     'input',
     // The card follows the finger across the whole page.
     4000,
   );
-  // The song a swipe leads to: left the next one (the first again when repeating the list), right the one before.
-  const dir = swipe.dx > 0 ? 1 : -1;
-  const neighbour = swipe.dx
-    ? dir > 0
-      ? s.queue[s.index - 1]
-      : (s.queue[s.index + 1] ?? (s.repeat === 'all' ? s.queue[0] : undefined))
-    : undefined;
+  const leaving = leave && leave.from === s.index ? leave.dir : 0;
+  const dir = leaving || (swipe.dx > 0 ? 1 : -1);
+  const neighbour = leaving || swipe.dx ? neighbourTo(dir) : undefined;
   if (!track) return <p className="bard-note">Nothing is playing.</p>;
-  const live = <Card p={p} n={n} s={s} track={track} live />;
+  // Where the cards are: while the finger is down they follow it, afterwards the slide finishes (with a transition).
+  const follows = swipe.dx !== 0 && !leaving;
+  const style = (transform: string | undefined): CSSProperties | undefined =>
+    transform ? { transform, ...(follows ? { transition: 'none' } : null) } : undefined;
+  const away = 'translateX(calc(-100% - 48px))';
+  const live =
+    leaving < 0
+      ? away
+      : swipe.dx && !leaving
+        ? `translateX(${neighbour ? swipe.dx : Math.max(-96, Math.min(96, swipe.dx))}px)`
+        : undefined;
+  const liveStyle = neighbour && dir > 0 ? undefined : style(live);
+  const over = leaving > 0 ? 'translateX(0)' : `translateX(calc(-100% + ${swipe.dx}px))`;
   return (
-    <section className="bard-playing" aria-label="Now playing" {...swipe.handlers}>
-      {swipe.dx !== 0 && !neighbour && (
+    <section className="bard-playing" aria-label="Now playing" ref={section} {...swipe.handlers}>
+      {swipe.dx !== 0 && !neighbour && !leaving && (
         <SwipeReveal dx={swipe.dx} progress={swipe.progress} icon={dir > 0 ? 'skip-back' : 'skip-forward'} size={28} />
       )}
       {neighbour && dir < 0 && (
@@ -177,22 +213,12 @@ export function PlayingView({ p = player, n = nav }: { p?: Player; n?: Nav }) {
         // A new song is a new element: it appears where it is, instead of gliding back from where the swipe left the old card.
         key={`${s.index}:${track.id}`}
         className="bard-playing__turn"
-        style={
-          swipe.dx
-            ? {
-                transform: `translateX(${neighbour && dir > 0 ? 0 : neighbour ? swipe.dx : Math.max(-96, Math.min(96, swipe.dx))}px)`,
-                transition: 'none',
-              }
-            : undefined
-        }
+        style={liveStyle}
       >
-        {live}
+        <Card p={p} n={n} s={s} track={track} live />
       </div>
       {neighbour && dir > 0 && (
-        <div
-          className="bard-playing__turn bard-playing__turn--over"
-          style={{ transform: `translateX(calc(-100% + ${swipe.dx}px))`, transition: 'none' }}
-        >
+        <div className="bard-playing__turn bard-playing__turn--over" style={style(over)}>
           <Card p={p} n={n} s={s} track={neighbour} live={false} />
         </div>
       )}

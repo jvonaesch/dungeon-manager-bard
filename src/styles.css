@@ -1332,7 +1332,7 @@
 .bard-playing {
   position: relative;
   display: grid;
-  overflow: hidden;
+  /* The cards travel past the card's own border; the tab clips them at the screen's edge. */
   touch-action: pan-y;
   border-radius: var(--radius);
 }

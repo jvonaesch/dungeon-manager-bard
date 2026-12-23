@@ -11,7 +11,7 @@ vi.mock('@dungeon-manager/host', () => ({
   hostPlatform: undefined,
 }));
 import bard from '../index';
-import { memoryStorage } from '../test/memoryStorage';
+import { memoryStorage, plainOrderStorage } from '../test/memoryStorage';
 import { createPlayer } from '../player/playerStore';
 import { loadViewMode } from './libraryHooks';
 import { BardTab } from './BardTab';
@@ -56,7 +56,7 @@ describe('Bard UI', () => {
         addEventListener() {},
         removeEventListener() {},
       }));
-    const p = createPlayer(backend, memoryStorage());
+    const p = createPlayer(backend, plainOrderStorage());
     const n = createNav();
     await p.playQueue([track]);
     asPhone(true);
@@ -71,7 +71,7 @@ describe('Bard UI', () => {
 
   it('keeps the bar on a wide window while the now-playing page shows', async () => {
     vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
-    const p = createPlayer(backend, memoryStorage());
+    const p = createPlayer(backend, plainOrderStorage());
     const n = createNav();
     await p.playQueue([track]);
     render(<PlaybackBar p={p} n={n} />);
@@ -81,7 +81,7 @@ describe('Bard UI', () => {
   });
 
   it('shows the bar while a track is loaded, and not when it is switched off in the settings', async () => {
-    const p = createPlayer(backend, memoryStorage());
+    const p = createPlayer(backend, plainOrderStorage());
     const n = createNav();
     render(
       <>
@@ -142,7 +142,7 @@ describe('Music tab', () => {
 
   it('offers the login first', () => {
     localStorage.clear();
-    render(<BardTab p={createPlayer(backend, memoryStorage())} n={createNav()} api={api} />);
+    render(<BardTab p={createPlayer(backend, plainOrderStorage())} n={createNav()} api={api} />);
     expect(screen.getByRole('button', { name: 'Log in with Spotify' })).toBeDisabled();
     fireEvent.click(screen.getByLabelText(/accept the terms of use/));
     expect(screen.getByRole('button', { name: 'Log in with Spotify' })).toBeEnabled();
@@ -154,7 +154,7 @@ describe('Music tab', () => {
     localStorage.setItem('bard.pins', '["playlist:1"]');
     localStorage.setItem('bard.spotify.device', 'dev');
     const n = createNav();
-    render(<BardTab p={createPlayer(backend, memoryStorage())} n={n} api={api} />);
+    render(<BardTab p={createPlayer(backend, plainOrderStorage())} n={n} api={api} />);
     act(() => n.go({ page: 'settings' }));
     fireEvent.click(screen.getByRole('button', { name: 'Log out' }));
     expect(localStorage.getItem('bard.pins')).toBeNull();
@@ -165,7 +165,7 @@ describe('Music tab', () => {
 
   it('shows panels, opens one, plays a song and goes back', async () => {
     signIn();
-    const p = createPlayer(backend, memoryStorage());
+    const p = createPlayer(backend, plainOrderStorage());
     render(<BardTab p={p} n={createNav()} api={api} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Open Liked Songs' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Play Song 2' }));
@@ -183,7 +183,7 @@ describe('Music tab', () => {
   it('shows the collection button as a play or pause icon, without text', async () => {
     localStorage.clear();
     signIn();
-    const p = createPlayer(backend, memoryStorage());
+    const p = createPlayer(backend, plainOrderStorage());
     render(<BardTab p={p} n={createNav()} api={api} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Open Liked Songs' }));
     await screen.findByRole('button', { name: 'Play Song 2' });
@@ -203,7 +203,7 @@ describe('Music tab', () => {
   it('has a shuffle toggle on a playlist and in the queue that swaps its icon', async () => {
     localStorage.clear();
     signIn();
-    const p = createPlayer(backend, memoryStorage());
+    const p = createPlayer(backend, plainOrderStorage());
     const n = createNav();
     render(<BardTab p={p} n={n} api={api} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Open Liked Songs' }));
@@ -224,7 +224,7 @@ describe('Music tab', () => {
   it('opens the now-playing page when the bar is pressed (but not by its buttons), with every control and shuffle', async () => {
     localStorage.clear();
     signIn();
-    const p = createPlayer(backend, memoryStorage());
+    const p = createPlayer(backend, plainOrderStorage());
     const n = createNav();
     await act(() => p.playQueue([sp(1), sp(2), sp(3)].map((t) => ({ ...t, image: 'https://i.example/c.jpg' }))));
     render(
@@ -252,7 +252,7 @@ describe('Music tab', () => {
 
   it('opens the queue from the playback bar and lists what is next', async () => {
     localStorage.clear();
-    const p = createPlayer(backend, memoryStorage());
+    const p = createPlayer(backend, plainOrderStorage());
     const n = createNav();
     render(
       <>
@@ -279,7 +279,7 @@ describe('Music tab', () => {
     const album = { kind: 'album' as const, id: 'a1', title: 'Alb', subtitle: '2020 · Ar' };
     const albumApi: LibraryApi = { ...api, list: async (kind) => (kind === 'album' ? [album] : [pl]) };
     const n = createNav();
-    render(<BardTab p={createPlayer(backend, memoryStorage())} n={n} api={albumApi} />);
+    render(<BardTab p={createPlayer(backend, plainOrderStorage())} n={n} api={albumApi} />);
     act(() => n.go({ page: 'collection', item: album }));
     const row = await screen.findByRole('button', { name: 'Play Song 3' });
     expect(row.querySelector('.bard-row__digit')).toHaveTextContent('1');
@@ -294,7 +294,7 @@ describe('Music tab', () => {
     localStorage.clear();
     signIn();
     const n = createNav();
-    render(<BardTab p={createPlayer(backend, memoryStorage())} n={n} api={api} />);
+    render(<BardTab p={createPlayer(backend, plainOrderStorage())} n={n} api={api} />);
     act(() => n.go({ page: 'collection', item: { ...pl, image: 'https://img/x.jpg' } }));
     const button = await screen.findByRole('button', { name: /Enlarge cover of/ });
     expect(button).toHaveClass('portrait');
@@ -305,7 +305,7 @@ describe('Music tab', () => {
 
   it('searches the library and hides the new-folder option', async () => {
     signIn();
-    render(<BardTab p={createPlayer(backend, memoryStorage())} n={createNav()} api={api} />);
+    render(<BardTab p={createPlayer(backend, plainOrderStorage())} n={createNav()} api={api} />);
     expect(await screen.findByRole('button', { name: 'Open Tavern' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /New folder/ })).toBeNull();
     fireEvent.change(screen.getByLabelText('Search your library'), { target: { value: 'liked' } });
@@ -320,7 +320,7 @@ describe('Music tab', () => {
     localStorage.clear();
     openMenu.mockClear();
     signIn();
-    render(<BardTab p={createPlayer(backend, memoryStorage())} n={createNav()} api={api} />);
+    render(<BardTab p={createPlayer(backend, plainOrderStorage())} n={createNav()} api={api} />);
     const order = () => screen.getAllByRole('button', { name: /^Open / }).map((b) => b.getAttribute('aria-label'));
     const pinFromMenu = (label: string, expected: string) => {
       openMenu.mockClear();
@@ -350,7 +350,7 @@ describe('Music tab', () => {
     localStorage.clear();
     openMenu.mockClear();
     signIn();
-    const p = createPlayer(backend, memoryStorage());
+    const p = createPlayer(backend, plainOrderStorage());
     await act(() => p.playQueue([sp(9)]));
     render(<BardTab p={p} n={createNav()} api={api} />);
     await screen.findByRole('button', { name: 'Open Tavern' });
@@ -385,7 +385,7 @@ describe('Music tab', () => {
     localStorage.clear();
     openMenu.mockClear();
     signIn();
-    const p = createPlayer(backend, memoryStorage());
+    const p = createPlayer(backend, plainOrderStorage());
     await act(() => p.playQueue([sp(9)]));
     const n = createNav();
     render(<BardTab p={p} n={n} api={api} />);
@@ -409,7 +409,7 @@ describe('Music tab', () => {
   it('switches the library between big tiles and a list (small tiles are switched off), and remembers it', async () => {
     localStorage.clear();
     signIn();
-    render(<BardTab p={createPlayer(backend, memoryStorage())} n={createNav()} api={api} />);
+    render(<BardTab p={createPlayer(backend, plainOrderStorage())} n={createNav()} api={api} />);
     await screen.findByRole('button', { name: 'Open Tavern' });
     const grid = () => screen.getByRole('button', { name: 'Open Tavern' }).closest('ul')!;
     // The three view options are icons instead of text: named for screen readers, no visible words.
@@ -431,7 +431,7 @@ describe('Music tab', () => {
   it('titles the tab Bard, with the Spotify logo after it once logged in, and logs out in the settings only', () => {
     signIn();
     const n = createNav();
-    render(<BardTab p={createPlayer(backend, memoryStorage())} n={n} api={api} />);
+    render(<BardTab p={createPlayer(backend, plainOrderStorage())} n={n} api={api} />);
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Bard');
     expect(screen.getByRole('img', { name: 'Spotify' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Log out' })).toBeNull();
@@ -449,7 +449,7 @@ describe('Music tab', () => {
     const open = vi.spyOn(window, 'open').mockReturnValue(null);
     try {
       signIn();
-      render(<BardTab p={createPlayer(backend, memoryStorage())} n={createNav()} api={api} />);
+      render(<BardTab p={createPlayer(backend, plainOrderStorage())} n={createNav()} api={api} />);
       fireEvent.click(within(screen.getByRole('heading', { level: 1 })).getByRole('link'));
       expect(open).not.toHaveBeenCalled();
       vi.advanceTimersByTime(2000);
@@ -466,7 +466,7 @@ describe('Music tab', () => {
     const f = createFolders(memoryStorage());
     const folder = f.create('Boss fights')!;
     f.file('p1', folder.id);
-    const p = createPlayer(backend, memoryStorage());
+    const p = createPlayer(backend, plainOrderStorage());
     const n = createNav();
     // The tab reads the app-wide folders, so file into those too.
     const { folders } = await import('../providers/folders');
@@ -485,7 +485,7 @@ describe('Music tab', () => {
 
   it('drags songs inside next up and between next up and the queue', async () => {
     localStorage.clear();
-    const p = createPlayer(backend, memoryStorage());
+    const p = createPlayer(backend, plainOrderStorage());
     render(<QueueView p={p} />);
     await act(() => p.playQueue([sp(1), sp(2), sp(3), sp(4)]));
     const row = (title: string) => screen.getByRole('button', { name: `Play ${title}` }).closest('li')!;
@@ -516,7 +516,7 @@ describe('Music tab', () => {
   });
 
   it('offers Play and Remove in the right-click menu of a queued song', async () => {
-    const p = createPlayer(backend, memoryStorage());
+    const p = createPlayer(backend, plainOrderStorage());
     render(<QueueView p={p} />);
     await act(() => p.playQueue([sp(1), sp(2), sp(3)]));
     fireEvent.contextMenu(screen.getByRole('button', { name: 'Play Song 2' }).closest('li')!, {
@@ -533,7 +533,7 @@ describe('Music tab', () => {
   });
 
   it('drops a song dragged from a playlist (maybe of another Bard tab) into the queue lists', async () => {
-    const p = createPlayer(backend, memoryStorage());
+    const p = createPlayer(backend, plainOrderStorage());
     await act(() => p.playQueue([sp(1), sp(2), sp(3)]));
     const n = createNav();
     const { unmount } = render(<BardTab p={p} n={n} api={api} />);
@@ -557,7 +557,7 @@ describe('Music tab', () => {
   it('swipes a song right to add it to the queue and left to play it next', async () => {
     localStorage.clear();
     signIn();
-    const p = createPlayer(backend, memoryStorage());
+    const p = createPlayer(backend, plainOrderStorage());
     await act(() => p.playQueue([sp(8), sp(9)]));
     p.enqueue([sp(7)]);
     const n = createNav();
@@ -582,7 +582,7 @@ describe('Music tab', () => {
   it('grows the swipe icon of a song in from its side while the finger moves', async () => {
     localStorage.clear();
     signIn();
-    const p = createPlayer(backend, memoryStorage());
+    const p = createPlayer(backend, plainOrderStorage());
     const n = createNav();
     render(<BardTab p={p} n={n} api={api} />);
     act(() => n.go({ page: 'collection', item: pl }));
@@ -599,27 +599,35 @@ describe('Music tab', () => {
   });
 
   it('swipes the now-playing card: left skips, right plays the song before, sliders are left alone', async () => {
-    const p = createPlayer(backend, memoryStorage());
+    const p = createPlayer(backend, plainOrderStorage());
     const songs = [1, 2, 3].map((i) => ({ ...track, id: `${i}`, title: `Song ${i}`, url: `u${i}` }));
     await act(() => p.playQueue(songs, 1));
     render(<PlayingView p={p} n={createNav()} />);
     const card = screen.getByRole('region', { name: 'Now playing' });
-    const swipe = (to: number, target: Element = card) => {
+    const swipe = async (to: number, target: Element = card) => {
       fireEvent.touchStart(target, { touches: [{ clientX: 100, clientY: 50 }] });
       fireEvent.touchMove(target, { touches: [{ clientX: 100 + to, clientY: 52 }] });
       // The neighbouring song's card is sliding in while the finger is down.
       if (target === card && Math.abs(to) > 40)
         expect(card.querySelector('.bard-playing__slide--preview')).toBeTruthy();
       fireEvent.touchEnd(target);
+      // A swipe that counts finishes its slide before the song changes.
+      await act(async () => void (await new Promise((r) => setTimeout(r, 260))));
     };
-    swipe(90, screen.getByLabelText('Position')); // a slider is not a swipe
+    await swipe(90, screen.getByLabelText('Position')); // a slider is not a swipe
     expect(p.getState().index).toBe(1);
-    swipe(30); // too short
+    await swipe(30); // too short
     expect(p.getState().index).toBe(1);
-    swipe(-90);
+    fireEvent.touchStart(card, { touches: [{ clientX: 100, clientY: 50 }] });
+    fireEvent.touchMove(card, { touches: [{ clientX: 10, clientY: 52 }] });
+    fireEvent.touchEnd(card);
+    // Let go far enough: the slide runs on first (the card is sent off to the left) and the song changes after it.
+    expect(p.getState().index).toBe(1);
+    expect(card.querySelector<HTMLElement>('.bard-playing__turn:last-child')?.style.transform).toContain('-100%');
+    await act(async () => void (await new Promise((r) => setTimeout(r, 260))));
     expect(p.getState().index).toBe(2);
-    swipe(90);
-    swipe(90);
+    await swipe(90);
+    await swipe(90);
     expect(p.getState().index).toBe(0);
     expect(card.querySelector('.bard-playing__slide--preview')).toBeNull();
     // The new song's card stands where it ends: no leftover offset it could glide back from.
@@ -627,7 +635,7 @@ describe('Music tab', () => {
   });
 
   it('tells the position slider how much is played, for its gradient', async () => {
-    const p = createPlayer(backend, memoryStorage());
+    const p = createPlayer(backend, plainOrderStorage());
     render(<PlaybackBar p={p} n={createNav()} />);
     await act(() => p.playQueue([{ ...track, duration: 200 }]));
     act(() => p.seek(50));
@@ -637,7 +645,7 @@ describe('Music tab', () => {
   it('plays a playlist after the current song when the setting is on, with a different icon and a settings switch', async () => {
     localStorage.clear();
     signIn();
-    const p = createPlayer(backend, memoryStorage());
+    const p = createPlayer(backend, plainOrderStorage());
     await act(() => p.playQueue([sp(9), sp(8)]));
     const n = createNav();
     render(<BardTab p={p} n={n} api={api} />);
@@ -658,7 +666,7 @@ describe('Music tab', () => {
   it('shows the shared navigation in the first Bard tab only', async () => {
     localStorage.clear();
     const shared = await import('./nav');
-    const p = createPlayer(backend, memoryStorage());
+    const p = createPlayer(backend, plainOrderStorage());
     const a = render(<BardTab p={p} api={api} />);
     const b = render(<BardTab p={p} api={api} />);
     act(() => shared.nav.go({ page: 'queue' }));
@@ -670,7 +678,7 @@ describe('Music tab', () => {
   });
 
   it('renders the queue view alone', () => {
-    render(<QueueView p={createPlayer(backend, memoryStorage())} />);
+    render(<QueueView p={createPlayer(backend, plainOrderStorage())} />);
     expect(screen.queryByText(/Nothing queued/)).toBeNull(); // an empty queue shows no text
   });
 });
@@ -696,7 +704,7 @@ describe('a narrow playback bar', () => {
   });
 
   async function bar() {
-    const p = createPlayer(backend, memoryStorage());
+    const p = createPlayer(backend, plainOrderStorage());
     render(<PlaybackBar p={p} n={createNav()} />);
     await act(() => p.playQueue([spotifyTrack]));
     return screen.getByRole('region', { name: 'Playback bar' });

@@ -12,3 +12,10 @@ export function memoryStorage(): Storage {
     },
   };
 }
+
+/** Storage of a player with shuffle off (it is on by default), so a test gets the songs in the order it queues them. */
+export function plainOrderStorage(): Storage {
+  const store = memoryStorage();
+  store.setItem('bard.settings', JSON.stringify({ shuffle: false }));
+  return store;
+}
