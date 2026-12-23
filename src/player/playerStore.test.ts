@@ -373,3 +373,37 @@ describe('previousTrack', () => {
     expect(f.log).toContain('seek 0');
   });
 });
+
+describe('the device plays something else in the middle of the run', () => {
+  const sp = (n: number): Track => ({ id: `s${n}`, provider: 'spotify', title: `S${n}`, url: `spotify:track:${n}` });
+  function runner() {
+    const f = fake();
+    const log: string[] = [];
+    const backend: AudioBackend = {
+      ...f.backend,
+      loadRun: () => {},
+      reloadRun: () => {},
+      attach: (u, _p, _d, playing, following = []) => void log.push(`attach ${u} ${playing} ${following.join(',')}`),
+      release: () => void log.push('release'),
+    };
+    return { backend, log, emit: f.emit };
+  }
+
+  it('follows it when it is a song of the queue', async () => {
+    const r = runner();
+    const p = createPlayer(() => r.backend, memoryStorage());
+    await p.playQueue([sp(1), sp(2), sp(3), sp(4)]);
+    r.emit({ type: 'external', url: 'spotify:track:3' });
+    expect(p.getState()).toMatchObject({ index: 2, playing: true });
+    expect(r.log.at(-1)).toBe('attach spotify:track:3 true spotify:track:4');
+  });
+
+  it('lets go (and does not stop the music) when it is not in the queue', async () => {
+    const r = runner();
+    const p = createPlayer(() => r.backend, memoryStorage());
+    await p.playQueue([sp(1), sp(2), sp(3)]);
+    r.emit({ type: 'external', url: 'spotify:track:99' });
+    expect(p.getState().index).toBe(-1);
+    expect(r.log.at(-1)).toBe('release');
+  });
+});

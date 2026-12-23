@@ -30,3 +30,4 @@
 - **Queuing songs or playing a playlist after the current song** keeps the progress of the song that plays: the new order is handed to Spotify just before the song ends, so nothing stutters.
 - **Songs no longer skip by themselves** between Spotify and local songs: a song that Spotify plays under another version of its link, or that it is still switching to, is not counted as ended.
 - **Swiping songs:** the area behind a swiped song is the mana-blue gradient and the icon grows in from the side as you swipe. On the now-playing page you can swipe the whole card: right skips to the next song, left plays the one before again, and the neighbouring song's page turns in as you swipe.
+- **Coming back to Bard after Spotify went on by itself** (Bard was in the background, or you changed the song in the Spotify app) no longer makes Bard fight it by skipping around: it follows what Spotify plays.

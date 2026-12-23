@@ -471,3 +471,70 @@ describe('Spotify remote backend: skipping back quickly', () => {
     expect(events.some((e) => e.type === 'ended')).toBe(false);
   });
 });
+
+describe('Spotify remote backend: the device went on while Bard was away', () => {
+  function device(state: () => { uri: string; playing?: boolean; progress?: number }, settleMs = 0) {
+    const events: BackendEvent[] = [];
+    const calls: { path: string; method?: string; body?: unknown }[] = [];
+    const backend = createSpotifyRemoteBackend({
+      request: (async (path: string, init: { method?: string; body?: unknown } = {}) => {
+        calls.push({ path, ...init });
+        if (path !== '/me/player') return undefined;
+        const s = state();
+        return {
+          is_playing: s.playing ?? true,
+          progress_ms: s.progress ?? 5000,
+          item: { uri: s.uri, duration_ms: 200000 },
+        };
+      }) as never,
+      device: () => '',
+      pollMs: 5,
+      tickMs: 5,
+      settleMs,
+    });
+    backend.on((e) => events.push(e));
+    return { backend, events, calls };
+  }
+  const t = (n: string) => `spotify:track:${n}`;
+
+  it('follows a song that plays in the middle of the run instead of ending (no fight with the device)', async () => {
+    const d = device(() => ({ uri: t('zzz') })); // not in the run: changed in the Spotify app
+    d.backend.loadRun?.([t('a'), t('b'), t('c')]);
+    await d.backend.play();
+    await wait(80);
+    expect(d.events).toContainEqual({ type: 'external', url: t('zzz') });
+    expect(d.events.some((e) => e.type === 'ended')).toBe(false);
+    const plays = d.calls.filter((c) => c.path.startsWith('/me/player/play'));
+    expect(plays).toHaveLength(1); // Bard sent nothing after the start
+  });
+
+  it('still ends when the last song of the run is followed by something else', async () => {
+    const d = device(() => ({ uri: t('zzz') }));
+    d.backend.loadRun?.([t('a')]);
+    await d.backend.play();
+    await wait(80);
+    expect(d.events.some((e) => e.type === 'ended')).toBe(true);
+  });
+
+  it('sends a waiting run from the song the device is on, without going back', async () => {
+    let on = t('a');
+    const d = device(() => ({ uri: on, progress: 7000 }));
+    d.backend.loadRun?.([t('a'), t('b'), t('c')]);
+    await d.backend.play();
+    await wait(30);
+    d.backend.reloadRun?.([t('a'), t('b'), t('x')], 0.02);
+    on = t('b'); // the device went on while Bard was away
+    await wait(60);
+    const plays = d.calls.filter((c) => c.path.startsWith('/me/player/play'));
+    expect(plays.at(-1)?.body).toEqual({ uris: [t('b'), t('x')], position_ms: 7000 });
+    expect(d.events).toContainEqual({ type: 'advanced', url: t('b') });
+  });
+
+  it('does not follow a song of the run that the device shows while it is still switching', async () => {
+    const d = device(() => ({ uri: t('b') }), 10_000);
+    d.backend.loadRun?.([t('a'), t('b'), t('c')]);
+    await d.backend.play();
+    await wait(80);
+    expect(d.events.some((e) => e.type === 'advanced' || e.type === 'external' || e.type === 'ended')).toBe(false);
+  });
+});
