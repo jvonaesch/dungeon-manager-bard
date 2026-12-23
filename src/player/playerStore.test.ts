@@ -290,7 +290,10 @@ describe('adopting a song that already plays on the device', () => {
 
   it('shows it as the current song without starting anything', () => {
     const log: string[] = [];
-    const backend = { ...fake().backend, attach: (...a: unknown[]) => void log.push(`attach ${a.join(' ')}`) };
+    const backend = {
+      ...fake().backend,
+      attach: (...a: unknown[]) => void log.push(`attach ${a.slice(0, 4).join(' ')}`),
+    };
     const p = createPlayer(() => backend, memoryStorage());
     p.adopt(spotifyTrack, 42, true);
     expect(p.getState()).toMatchObject({ index: 0, playing: true, position: 42, duration: 200 });
