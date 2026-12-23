@@ -1060,13 +1060,21 @@
     grid-area: controls;
     gap: 4px;
   }
-  /* A bigger play button for the thumb (38 px elsewhere). */
+  /* A bigger play button for the thumb (38 px elsewhere), coloured like the app's Roll button (phone.css
+     .phone-bar__roll): the mana gradient inside a soft mana ring, with its glow and the icon's shadow. The hexagon
+     shape and the hover, press and focus behaviour stay. */
   .bard-bar__play {
-    width: 48px;
+    --hex-edge: var(--color-mana-soft);
+    --hex-fill: linear-gradient(135deg, var(--color-mana-1), var(--color-mana-2));
+    --bard-hex-border: 4px;
+    width: 54px;
+    color: var(--color-on-mana);
+    filter: drop-shadow(0 6px 12px color-mix(in srgb, var(--color-mana-2) 45%, transparent));
   }
   .bard-bar__play .icon {
     width: 24px;
     height: 24px;
+    filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.25));
   }
   .bard-bar__seek {
     grid-area: seek;
