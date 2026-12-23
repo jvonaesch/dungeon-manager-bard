@@ -317,3 +317,75 @@ describe('Spotify remote backend: Spotify is not open', () => {
     expect(calls.some((c) => c.path.startsWith('/me/player/seek?position_ms=30'))).toBe(true);
   });
 });
+
+describe('Spotify remote backend: a changed run waits for the end of the song', () => {
+  function playing() {
+    const calls: { path: string; method?: string; body?: unknown }[] = [];
+    const events: BackendEvent[] = [];
+    let now = 'spotify:track:a';
+    const started = Date.now();
+    const backend = createSpotifyRemoteBackend({
+      waitUnderS: 0.2,
+      endBeforeS: 0.1,
+      request: (async (path: string, init: { method?: string; body?: unknown } = {}) => {
+        calls.push({ path, ...init });
+        if (path === '/me/player') {
+          return {
+            is_playing: true,
+            progress_ms: Date.now() - started,
+            item: { uri: now, duration_ms: 600 },
+            device: { id: 'd' },
+          };
+        }
+        return undefined;
+      }) as never,
+      device: () => '',
+      pollMs: 10,
+      tickMs: 10,
+      debounceMs: 1,
+      resumeMs: 5,
+    });
+    backend.on((e) => events.push(e));
+    return { backend, calls, events, setNow: (u: string) => (now = u) };
+  }
+  const puts = (calls: { path: string; method?: string; body?: unknown }[]) =>
+    calls.filter((c) => c.path.startsWith('/me/player/play'));
+
+  it('does not send the new run while the song plays, and sends it at the end of the song', async () => {
+    const t = playing();
+    t.backend.loadRun?.(['spotify:track:a', 'spotify:track:b']);
+    await t.backend.play();
+    await wait(30); // a poll tells the duration
+    t.backend.reloadRun?.(['spotify:track:a', 'spotify:track:c', 'spotify:track:d'], 0.03);
+    await wait(30);
+    expect(puts(t.calls)).toHaveLength(1); // only the start: no stutter
+    t.setNow('spotify:track:b'); // the device went on by itself with the old run
+    await wait(700);
+    expect(puts(t.calls).at(-1)?.body).toEqual({ uris: ['spotify:track:c', 'spotify:track:d'] });
+    expect(t.events).toContainEqual({ type: 'advanced', url: 'spotify:track:c' });
+    expect(t.events).not.toContainEqual({ type: 'advanced', url: 'spotify:track:b' });
+  });
+
+  it('ends instead when nothing is left to follow', async () => {
+    const t = playing();
+    t.backend.loadRun?.(['spotify:track:a', 'spotify:track:b']);
+    await t.backend.play();
+    await wait(30);
+    t.backend.reloadRun?.(['spotify:track:a'], 0.03);
+    t.setNow('spotify:track:b');
+    await wait(700);
+    expect(t.events.some((e) => e.type === 'ended')).toBe(true);
+    expect(puts(t.calls)).toHaveLength(1);
+  });
+
+  it('sends a waiting run when a paused song resumes', async () => {
+    const t = playing();
+    t.backend.loadRun?.(['spotify:track:a', 'spotify:track:b']);
+    await t.backend.play();
+    await wait(30);
+    t.backend.reloadRun?.(['spotify:track:a', 'spotify:track:c'], 0.03);
+    t.backend.pause();
+    await t.backend.play();
+    expect(puts(t.calls).at(-1)?.body).toMatchObject({ uris: ['spotify:track:a', 'spotify:track:c'] });
+  });
+});

@@ -96,6 +96,9 @@ export interface RemoteDeps {
   /** How long to wait for Spotify to show up as a device after opening it, and how often to look, in milliseconds. */
   launchWaitMs?: number;
   launchEveryMs?: number;
+  /** A changed run waits for the end of the song when more than this many seconds are left (default 3), and is sent this many seconds before the end (default 1.2). */
+  waitUnderS?: number;
+  endBeforeS?: number;
   /** How long after a resent run the position is set again, in milliseconds. */
   resumeMs?: number;
   /** Seek and volume changes are sent once the slider has rested this long, in milliseconds. */
@@ -122,6 +125,11 @@ export function createSpotifyRemoteBackend(deps: RemoteDeps = {}): AudioBackend 
   let pending = '';
   /** The songs the device plays after each other (the first is the current one when it starts); empty: one song. */
   let run: string[] = [];
+  /**
+   * The queue changed while a song plays: the new run (starting with the current song) waits until the song is almost
+   * over, so it is sent between songs and the song does not stutter. Null: nothing waits.
+   */
+  let nextRun: string[] | null = null;
   /** The run was replaced while paused: the next play sends it again, from the saved position. */
   let resend = false;
   let current = '';
@@ -193,6 +201,28 @@ export function createSpotifyRemoteBackend(deps: RemoteDeps = {}): AudioBackend 
     timer = undefined;
   };
 
+  /** Sends the waiting run now: the device moves on to its first song after the current one, or the list is over. */
+  async function flushRun() {
+    const urls = nextRun;
+    nextRun = null;
+    if (!urls) return;
+    if (urls.length < 2) {
+      // Nothing is to follow here: Bard decides (stop, or repeat the song). The device must not play its old next song.
+      current = '';
+      playing = false;
+      emit({ type: 'ended' });
+      return;
+    }
+    run = urls.slice(1);
+    current = run[0];
+    basePos = 0;
+    baseAt = Date.now();
+    duration = 0;
+    holdUntil = Date.now() + 2000;
+    emit({ type: 'advanced', url: current });
+    await quietly(putPlay({ uris: run }));
+  }
+
   async function poll() {
     if (!playing || !current || busy || Date.now() < holdUntil) return;
     busy = true;
@@ -202,6 +232,11 @@ export function createSpotifyRemoteBackend(deps: RemoteDeps = {}): AudioBackend 
       if (!playing || !current) return;
       duration = (s?.item?.duration_ms ?? 0) / 1000;
       const position = (s?.progress_ms ?? 0) / 1000;
+      // The device went on by itself before the waiting run was sent: send it now instead of following the old one.
+      if (nextRun && s?.item && s.item.uri !== current) {
+        await flushRun();
+        return;
+      }
       // The device may have gone on to the next song of the run by itself.
       if (s?.item && s.item.uri !== current) {
         const at = run.indexOf(current);
@@ -217,6 +252,7 @@ export function createSpotifyRemoteBackend(deps: RemoteDeps = {}): AudioBackend 
       if (other || stopped) {
         current = '';
         playing = false;
+        nextRun = null;
         emit({ type: 'ended' });
       } else {
         basePos = position;
@@ -246,6 +282,10 @@ export function createSpotifyRemoteBackend(deps: RemoteDeps = {}): AudioBackend 
     const now = Date.now();
     const position = baseAt ? basePos + (now - baseAt) / 1000 : 0;
     const over = baseAt > 0 && duration > 0 && position >= duration;
+    if (nextRun && baseAt > 0 && duration > 0 && position >= duration - (deps.endBeforeS ?? 1.2)) {
+      void flushRun();
+      return;
+    }
     if (now - lastPoll >= pollMs || !baseAt || (over && now - lastPoll >= 1500)) {
       void poll();
     } else if (!over) {
@@ -262,15 +302,23 @@ export function createSpotifyRemoteBackend(deps: RemoteDeps = {}): AudioBackend 
   return {
     load(uri) {
       pending = uri;
+      nextRun = null;
       run = [];
     },
     loadRun(urls) {
       pending = urls[0];
+      nextRun = null;
       run = urls;
     },
     reloadRun(urls, position) {
       // Only a run that is loaded can change; the device keeps playing the current song until it is sent again.
       if (!current || urls[0] !== current) return;
+      // While a song plays the new run waits for the end of the song (see `nextRun`).
+      if (playing && baseAt > 0 && duration > 0 && duration - position > (deps.waitUnderS ?? 3)) {
+        nextRun = urls;
+        return;
+      }
+      nextRun = null;
       run = urls;
       basePos = position;
       baseAt = Date.now();
@@ -323,6 +371,7 @@ export function createSpotifyRemoteBackend(deps: RemoteDeps = {}): AudioBackend 
     },
     attach(uri, position, length, isPlaying, following = []) {
       pending = '';
+      nextRun = null;
       run = following.length ? [uri, ...following] : [];
       resend = false;
       current = uri;
@@ -339,6 +388,12 @@ export function createSpotifyRemoteBackend(deps: RemoteDeps = {}): AudioBackend 
         baseAt = Date.now();
       }
       playing = false;
+      if (nextRun) {
+        // A paused song has no end to wait for: the waiting run is sent when it resumes, from where it stopped.
+        run = nextRun;
+        nextRun = null;
+        resend = true;
+      }
       void quietly(request<void>(`/me/player/pause${query({})}`, { method: 'PUT' }));
     },
     seek(seconds) {
