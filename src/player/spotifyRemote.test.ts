@@ -220,3 +220,38 @@ describe('request volume', () => {
     expect(calls.filter((c) => c.includes('/seek'))).toEqual(['/me/player/seek?position_ms=30000']);
   });
 });
+
+describe('Spotify remote backend: a run of songs', () => {
+  it('sends the whole run, reports the step to the next song, and ends after the last', async () => {
+    let now = 'spotify:track:a';
+    let playing = true;
+    const { backend, calls, events } = setup((path) =>
+      path === '/me/player'
+        ? { is_playing: playing, progress_ms: 1000, item: { uri: now, duration_ms: 200000 }, device: { id: 'd' } }
+        : undefined,
+    );
+    backend.loadRun?.(['spotify:track:a', 'spotify:track:b']);
+    await backend.play();
+    expect(calls[0].body).toEqual({ uris: ['spotify:track:a', 'spotify:track:b'] });
+    now = 'spotify:track:b';
+    await wait(40);
+    expect(events).toContainEqual({ type: 'advanced', url: 'spotify:track:b' });
+    expect(events.some((e) => e.type === 'ended')).toBe(false);
+    now = 'spotify:track:zzz'; // something else was started on the device
+    await wait(40);
+    expect(events.some((e) => e.type === 'ended')).toBe(true);
+    playing = false;
+  });
+
+  it('sends a changed run again from the position it has reached', async () => {
+    const { backend, calls } = setup();
+    backend.loadRun?.(['spotify:track:a', 'spotify:track:b']);
+    await backend.play();
+    backend.reloadRun?.(['spotify:track:a', 'spotify:track:c'], 30);
+    await wait(5);
+    expect(calls.at(-1)).toMatchObject({
+      method: 'PUT',
+      body: { uris: ['spotify:track:a', 'spotify:track:c'], position_ms: 30000 },
+    });
+  });
+});
