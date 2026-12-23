@@ -1347,6 +1347,15 @@
   cursor: pointer;
 }
 
+/* A setting that is a switch: the text on the left, the app's switch on the right. */
+.bard-setting--switch {
+  align-items: center;
+  justify-content: space-between;
+}
+.bard-setting--switch .switch {
+  flex: none;
+}
+
 /* ---- Dropdowns ---- */
 /* A selector in the app's look: the raised frame of its buttons, a chevron of its own, the theme's focus ring. */
 .bard-select {

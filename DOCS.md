@@ -75,7 +75,7 @@ The play buttons of the bar and of a playlist page (`.bard-bar__play`) are colou
 
 ## Playing a playlist after the current song
 
-The setting _Play after the current song_ (Settings tab, `playAfterCurrent` in `bard.settings` next to `barEnabled`) makes the play buttons of playlist and album panels and of a playlist page continue after the current song (`player.playList` → `continueWith`) instead of replacing what plays. Their icon then has a line under the triangle (`bard.play-continue`). The right-click menu of a panel always offers both _Play_ and _Play after current song_.
+The setting _Play after the current song_ (Settings tab, a switch using the app's `switch` class; `playAfterCurrent` in `bard.settings` next to `barEnabled`) makes the play buttons of playlist and album panels and of a playlist page continue after the current song (`player.playList` → `continueWith`) instead of replacing what plays. Their icon then has a line under the triangle (`bard.play-continue`). The right-click menu of a panel always offers both _Play_ and _Play after current song_.
 
 ## The now-playing page
 

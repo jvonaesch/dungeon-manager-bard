@@ -596,7 +596,7 @@ describe('Music tab', () => {
     const playButton = await screen.findByRole('button', { name: 'Play Tavern' });
     expect(playButton).not.toHaveAttribute('title');
     act(() => n.go({ page: 'settings' }));
-    fireEvent.click(screen.getByRole('checkbox', { name: /Play after the current song/ }));
+    fireEvent.click(screen.getByRole('switch', { name: /Play after the current song/ }));
     expect(p.getState().playAfterCurrent).toBe(true);
     act(() => n.go({ page: 'library' }));
     const after = await screen.findByRole('button', { name: 'Play Tavern' });
