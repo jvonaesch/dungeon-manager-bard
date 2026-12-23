@@ -1,9 +1,10 @@
-import type { CSSProperties, HTMLAttributes, ReactNode } from 'react';
+import type { HTMLAttributes, ReactNode } from 'react';
 import type { Track } from '../player/types';
 import { formatTime } from './format';
 import { AppIcon, ExplicitBadge } from './icons';
 import { useMarquee } from './useMarquee';
 import { useSwipe } from './useSwipe';
+import { SwipeReveal } from './SwipeReveal';
 
 /** One track as a row: number or play icon, cover, title and artist, optionally the album, and the time on the right. */
 export function TrackRow({
@@ -42,23 +43,12 @@ export function TrackRow({
       {...rowProps}
       {...swipe.handlers}
     >
-      {swipe.dx > 0 && (
-        <span
-          className="bard-row__swipe bard-row__swipe--right"
-          aria-hidden="true"
-          style={{ '--swipe': swipe.progress } as CSSProperties}
-        >
-          <AppIcon name="bard.queue-add" />
-        </span>
-      )}
-      {swipe.dx < 0 && (
-        <span
-          className="bard-row__swipe bard-row__swipe--left"
-          aria-hidden="true"
-          style={{ '--swipe': swipe.progress } as CSSProperties}
-        >
-          <AppIcon name="bard.queue-next" />
-        </span>
+      {swipe.dx !== 0 && (
+        <SwipeReveal
+          dx={swipe.dx}
+          progress={swipe.progress}
+          icon={swipe.dx > 0 ? 'bard.queue-add' : 'bard.queue-next'}
+        />
       )}
       <button
         type="button"
