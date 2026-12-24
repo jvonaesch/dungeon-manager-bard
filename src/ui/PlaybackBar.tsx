@@ -4,6 +4,7 @@ import { barVisible, player, usePlayer, type Player } from '../player/playerStor
 import { BARD_VIEW } from '../view';
 import { formatTime } from './format';
 import { useArtworkColor } from './artworkColor';
+import { spaceToggle } from './useSpaceToggle';
 import { useMarquee } from './useMarquee';
 import { useWidth } from './useWidth';
 import { AppIcon, ExplicitBadge } from './icons';
@@ -94,6 +95,7 @@ export function PlaybackBar({ p = player, n = nav }: { p?: Player; n?: Nav }) {
       style={spotify ? ({ '--bard-bar-bg': artwork } as CSSProperties) : undefined}
       role="region"
       aria-label="Playback bar"
+      onKeyDown={spaceToggle(p)}
       // Pressing the bar (not one of its buttons or sliders) opens the now-playing page of the Music tab.
       onClick={(e) => {
         if ((e.target as HTMLElement).closest('button, input, a')) return;
@@ -106,7 +108,7 @@ export function PlaybackBar({ p = player, n = nav }: { p?: Player; n?: Nav }) {
         tabIndex={0}
         aria-label="Open now playing"
         onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
+          if (e.key === 'Enter') {
             e.preventDefault();
             openPlaying();
           }

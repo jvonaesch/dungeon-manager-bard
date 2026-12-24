@@ -13,6 +13,7 @@ import { Segmented } from './Segmented';
 import { PlayingView } from './PlayingView';
 import { QueueView } from './QueueView';
 import { SettingsView } from './SettingsView';
+import { spaceToggle } from './useSpaceToggle';
 
 const PAGES = [
   { page: 'library', label: 'Library' },
@@ -42,7 +43,7 @@ export function BardTab({ p = player, n: given, api = libraryApi }: { p?: Player
     route.page === 'collection' || route.page === 'folder' || route.page === 'playing' ? 'library' : route.page;
 
   return (
-    <div className="bard-tab">
+    <div className="bard-tab" onKeyDown={spaceToggle(p)}>
       <header className="bard-head">
         {canBack ? (
           <button

@@ -80,6 +80,29 @@ describe('Bard UI', () => {
     vi.unstubAllGlobals();
   });
 
+  it('space pauses and plays inside the tab and the bar, but not on a button or in a field', async () => {
+    const p = createPlayer(backend, plainOrderStorage());
+    const n = createNav();
+    render(
+      <>
+        <BardTab p={p} n={n} />
+        <PlaybackBar p={p} n={n} />
+      </>,
+    );
+    await act(() => p.playQueue([track]));
+    expect(p.getState().playing).toBe(true);
+    const bar = screen.getByRole('region', { name: 'Playback bar' });
+    fireEvent.keyDown(within(bar).getByRole('slider', { name: /position|seek/i }), { key: ' ' });
+    expect(p.getState().playing).toBe(false);
+    act(() => n.go({ page: 'settings' }));
+    await act(async () => {
+      fireEvent.keyDown(screen.getByRole('heading', { name: 'Settings' }), { key: ' ' });
+    });
+    expect(p.getState().playing).toBe(true);
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Stop' }), { key: ' ' });
+    expect(p.getState().playing).toBe(true);
+  });
+
   it('shows the bar while a track is loaded, and not when it is switched off in the settings', async () => {
     const p = createPlayer(backend, plainOrderStorage());
     const n = createNav();
