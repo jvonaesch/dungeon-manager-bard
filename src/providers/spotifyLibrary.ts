@@ -56,7 +56,7 @@ interface ApiTrack {
   is_playable?: boolean;
   explicit?: boolean;
   duration_ms?: number;
-  artists?: { name: string }[];
+  artists?: { name: string; id?: string }[];
   album?: { name?: string; images?: ApiImage[] };
 }
 
@@ -73,6 +73,7 @@ export function trackFromApi(t: ApiTrack | null | undefined, album?: { name: str
     title: t.name ?? t.uri,
     explicit: t.explicit || undefined,
     artist: t.artists?.map((a) => a.name).join(', ') || undefined,
+    artistId: t.artists?.[0]?.id,
     album: t.album?.name ?? album?.name,
     image: pickImage(t.album?.images, 80) ?? album?.image,
     duration: t.duration_ms === undefined ? undefined : t.duration_ms / 1000,

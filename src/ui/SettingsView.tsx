@@ -44,7 +44,25 @@ export function SettingsView({ p = player, onAccountChange }: { p?: Player; onAc
             <span className="bard-note">
               {' '}
               The play button of a playlist or album keeps the song that plays and only replaces the rest of the list
-              (Next up); its icon shows a line under the triangle. The right-click menu has both ways either way.
+              (Next up); its icon is the same as the menu's "Play after current song". The right-click menu has both
+              ways either way.
+            </span>
+          </span>
+        </label>
+        <label className="bard-setting bard-setting--switch">
+          <input
+            type="checkbox"
+            role="switch"
+            className="switch"
+            checked={s.autoplay}
+            onChange={(e) => p.setAutoplay(e.target.checked)}
+          />
+          <span>
+            Keep playing recommendations
+            <span className="bard-note">
+              {' '}
+              When the list is over, Spotify goes on with songs of its own choice (needs Autoplay on in Spotify; only
+              when Bard controls a Spotify device).
             </span>
           </span>
         </label>

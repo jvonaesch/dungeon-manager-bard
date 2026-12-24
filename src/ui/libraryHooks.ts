@@ -43,10 +43,11 @@ export function useLists(kinds: ListKind[], api: LibraryApi, cache: LibraryCache
 
 /** What playing a playlist/album panel does: loads its first page and plays it (after the current song with that setting). */
 export function usePlayItem(p: Player, api: LibraryApi, onError: (message: string) => void) {
-  return async (item: LibraryItem) => {
+  /** `now`: always replaces what plays (the right-click menu), whatever the "play after current" setting says. */
+  return async (item: LibraryItem, now = false) => {
     try {
       const first = await api.tracks(item, 0);
-      if (first.items.length) await p.playList(first.items);
+      if (first.items.length) await (now ? p.playQueue(first.items) : p.playList(first.items));
     } catch (e) {
       onError((e as Error).message);
     }

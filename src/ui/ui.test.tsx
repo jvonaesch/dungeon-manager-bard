@@ -378,7 +378,7 @@ describe('Music tab', () => {
     expect(items.map((i) => i.label ?? '|')).toEqual([
       'Open',
       '|',
-      'Play',
+      'Play now',
       'Play after current song',
       'Play next',
       'Add to queue',
@@ -416,7 +416,7 @@ describe('Music tab', () => {
       string,
     ];
     expect(label).toBe('Song 3');
-    expect(items.map((i) => i.label)).toEqual(['Play', 'Play next', 'Add to queue']);
+    expect(items.map((i) => i.label)).toEqual(['Play now', 'Play next', 'Add to queue']);
     expect(items.every((i) => !!i.icon)).toBe(true);
     await act(async () => items[2].onSelect!());
     expect(p.getState().queue.map((t) => t.id)).toEqual(['s9', 's3']);

@@ -18,6 +18,8 @@ import { SpotifyLink } from './SpotifyLink';
 const NO_COVER_BELOW = 420;
 const ROUND_LOGO_BELOW = 500;
 const NO_QUEUE_BELOW = 345;
+/** How long the bar takes to slide out (the CSS animation), in milliseconds. */
+const BAR_OUT_MS = 300;
 
 /** Whether the window has the phone layout (the same 700 px breakpoint as the styles). */
 function usePhoneLayout(): boolean {
@@ -41,7 +43,11 @@ function usePhoneLayout(): boolean {
 export function PlaybackBar({ p = player, n = nav }: { p?: Player; n?: Nav }) {
   const s = usePlayer(p);
   const { route } = useNav(n);
-  const track = s.queue[s.index];
+  const liveTrack = s.queue[s.index];
+  // The last song stays shown while the bar slides out.
+  const [lastTrack, setLastTrack] = useState(liveTrack);
+  if (liveTrack && liveTrack !== lastTrack) setLastTrack(liveTrack);
+  const track = liveTrack ?? lastTrack;
   const spotify = track?.provider === 'spotify';
   // Spotify's guidelines: a playing view takes its background from the artwork (Spotify black when that fails).
   const artwork = useArtworkColor(spotify ? track?.image : undefined);
@@ -54,25 +60,37 @@ export function PlaybackBar({ p = player, n = nav }: { p?: Player; n?: Nav }) {
   // On a phone the now-playing page has all the controls itself, so the bar steps aside while it shows.
   const phone = usePhoneLayout();
   const visible = barVisible(s) && !(phone && route.page === 'playing');
+  // Going away: with motion on, the bar slides down before it is removed.
+  const [wasVisible, setWasVisible] = useState(visible);
+  const [leaving, setLeaving] = useState(false);
+  if (wasVisible !== visible) {
+    setWasVisible(visible);
+    setLeaving(!visible && document.documentElement.dataset.motion === 'full');
+  }
+  useEffect(() => {
+    if (!leaving) return;
+    const t = setTimeout(() => setLeaving(false), BAR_OUT_MS);
+    return () => clearTimeout(t);
+  }, [leaving]);
   // The strip around the bar (the host's, which may add padding under it) is painted like the bar, so the bar reaches the
   // bottom edge of the screen whatever the strip adds below it.
   useEffect(() => {
-    if (!visible) return;
+    if (!visible && !leaving) return;
     const root = document.documentElement;
     root.style.setProperty('--bard-shell-bg', spotify ? artwork : 'var(--color-surface)');
     return () => {
       root.style.removeProperty('--bard-shell-bg');
     };
-  }, [visible, spotify, artwork]);
+  }, [visible, leaving, spotify, artwork]);
   const openPlaying = () => {
     if (n.getState().route.page !== 'playing') n.go({ page: 'playing' });
     void openExtensionView('bard', BARD_VIEW);
   };
-  if (!visible) return null;
+  if (!visible && !leaving) return null;
   return (
     <div
       ref={barRef}
-      className={`bard-bar${spotify ? ' bard-bar--spotify' : ''}${noCover ? ' bard-bar--no-cover' : ''}`}
+      className={`bard-bar${spotify ? ' bard-bar--spotify' : ''}${noCover ? ' bard-bar--no-cover' : ''}${visible ? '' : ' bard-bar--out'}`}
       style={spotify ? ({ '--bard-bar-bg': artwork } as CSSProperties) : undefined}
       role="region"
       aria-label="Playback bar"

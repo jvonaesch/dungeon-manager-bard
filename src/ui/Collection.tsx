@@ -100,7 +100,7 @@ export function Collection({ item, p = player, n, api }: { item: LibraryItem; p?
                 aria-label={showsPause ? 'Pause' : 'Play'}
                 onClick={() => (inThis ? p.toggle() : void p.playList(tracks))}
               >
-                <AppIcon name={showsPause ? 'bard.pause' : s.playAfterCurrent ? 'bard.play-continue' : 'bard.play'} />
+                <AppIcon name={showsPause ? 'bard.pause' : s.playAfterCurrent ? 'bard.play-after' : 'bard.play'} />
               </button>
               <button
                 type="button"
@@ -154,7 +154,7 @@ export function Collection({ item, p = player, n, api }: { item: LibraryItem; p?
                   onDragEnd: endSongDrag,
                   onContextMenu: (e) =>
                     showContextMenu(e, t.title, () => [
-                      { label: 'Play', icon: 'bard.play', onSelect: () => void p.playQueue(tracks, i) },
+                      { label: 'Play now', icon: 'bard.play', onSelect: () => void p.playQueue(tracks, i) },
                       { label: 'Play next', icon: 'bard.queue-next', onSelect: () => p.enqueue([t], true) },
                       { label: 'Add to queue', icon: 'bard.queue-add', onSelect: () => p.enqueue([t]) },
                     ]),

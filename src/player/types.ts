@@ -5,6 +5,8 @@ export interface Track {
   provider: string;
   title: string;
   artist?: string;
+  /** Spotify's id of the (first) artist, to carry on with their music when the list is over. */
+  artistId?: string;
   /** Seconds, when known. */
   duration?: number;
   album?: string;
@@ -51,6 +53,8 @@ export interface AudioBackend {
    */
   loadRun?(urls: string[]): void;
   reloadRun?(urls: string[], position: number): void;
+  /** Starts a Spotify context (an artist, ...) on the device; Spotify goes on by itself after it (remote control only). */
+  playContext?(contextUri: string): Promise<void>;
   /** Lets go of the device without stopping it (remote control only). */
   release?(): void;
   /** Takes over a track that already plays (or is paused) on the device, without starting anything (remote control only). */
@@ -65,5 +69,5 @@ export type BackendEvent =
   /** The device went on to the next song of the run by itself (its `url`). */
   | { type: 'advanced'; url: string }
   /** Another song than expected plays in the middle of the run (changed on the device, or it went on while Bard was in the background). */
-  | { type: 'external'; url: string }
+  | { type: 'external'; url: string; ended?: boolean }
   | { type: 'error'; message: string };

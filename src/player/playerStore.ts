@@ -2,7 +2,8 @@ import { useSyncExternalStore } from 'react';
 import { createHtmlAudioBackend } from './engine';
 import { createSpotifyRemoteBackend } from './spotifyRemote';
 import { createSpotifyBackend } from './spotifyBackend';
-import { sdkPlayerAvailable } from './spotifyMode';
+import { adoptRemotePlayback } from './adoptRemote';
+import { sdkPlayerActive } from './spotifyMode';
 import type { AudioBackend, Track } from './types';
 
 export type RepeatMode = 'off' | 'all' | 'one';
@@ -22,6 +23,8 @@ export interface PlayerState {
   barEnabled: boolean;
   /** The setting: the play button of a playlist or album plays it after the current song (see `continueWith`). */
   playAfterCurrent: boolean;
+  /** The setting: when the list is over, Spotify goes on with its own recommendations (remote control only). */
+  autoplay: boolean;
   error?: string;
 }
 
@@ -31,6 +34,7 @@ interface Settings {
   barEnabled: boolean;
   playAfterCurrent: boolean;
   shuffle: boolean;
+  autoplay: boolean;
 }
 
 function loadSettings(store: Pick<Storage, 'getItem'>): Settings {
@@ -40,9 +44,10 @@ function loadSettings(store: Pick<Storage, 'getItem'>): Settings {
       barEnabled: saved.barEnabled !== false,
       playAfterCurrent: saved.playAfterCurrent === true,
       shuffle: saved.shuffle !== false,
+      autoplay: saved.autoplay !== false,
     };
   } catch {
-    return { barEnabled: true, playAfterCurrent: false, shuffle: true };
+    return { barEnabled: true, playAfterCurrent: false, shuffle: true, autoplay: true };
   }
 }
 
@@ -55,7 +60,7 @@ export const barVisible = (s: PlayerState): boolean => s.barEnabled && s.index >
  */
 export const backendFor = (provider: string): AudioBackend =>
   provider === 'spotify'
-    ? sdkPlayerAvailable()
+    ? sdkPlayerActive()
       ? createSpotifyBackend()
       : createSpotifyRemoteBackend()
     : createHtmlAudioBackend();
@@ -81,6 +86,7 @@ const initial: PlayerState = {
   shuffle: true,
   barEnabled: true,
   playAfterCurrent: false,
+  autoplay: true,
 };
 
 /**
@@ -95,8 +101,8 @@ export function createPlayer(
   let state: PlayerState = { ...initial, ...loadSettings(settings) };
   const saveSettings = (patch: Partial<Settings>) => {
     try {
-      const { barEnabled, playAfterCurrent, shuffle } = { ...state, ...patch };
-      settings.setItem(SETTINGS_KEY, JSON.stringify({ barEnabled, playAfterCurrent, shuffle }));
+      const { barEnabled, playAfterCurrent, shuffle, autoplay } = { ...state, ...patch };
+      settings.setItem(SETTINGS_KEY, JSON.stringify({ barEnabled, playAfterCurrent, shuffle, autoplay }));
     } catch {
       // Storage may be unavailable; the setting then lasts for this session only.
     }
@@ -137,12 +143,16 @@ export function createPlayer(
           sentRun = sentRun.slice(Math.max(0, sentRun.indexOf(e.url)));
           set({ queue, index: at, position: 0, duration: track.duration ?? 0, error: undefined });
         } else if (e.type === 'external') {
+          // The list ran out and Spotify went on by itself: with the setting off (or a repeat) Bard ends as usual.
+          if (e.ended && (!state.autoplay || state.repeat !== 'off')) return void player.next(true);
           // The device plays something else than Bard expected in the middle of the run: follow it when it is a song of
           // the queue, otherwise let go (the bar goes away and the music goes on; it is shown again when Bard looks).
           const at = state.queue.findIndex((t) => t.url === e.url);
           if (at < 0) {
             backend?.release?.();
             set({ playing: false, position: 0, index: -1 });
+            // Show what Spotify plays now (its recommendation) as the current song.
+            if (e.ended) void adoptRemotePlayback(player, true);
             return;
           }
           const track = state.queue[at];
@@ -323,7 +333,18 @@ export function createPlayer(
       if (auto && repeat === 'one') return void start(index);
       if (index + 1 < queue.length) return void start(index + 1);
       if (repeat === 'all' && queue.length) return void start(0);
-      // The end of the queue: stopped, so the bar goes away.
+      // The end of the queue (it ran out, or the user skipped past it). Spotify is asked to go on (an artist's music, then its own Autoplay): the player then
+      // shows what plays. If that fails, or the setting is off, it stops and the bar goes away.
+      const last = queue[index];
+      const b = backends.get(active);
+      if (state.autoplay && repeat === 'off' && last?.artistId && b?.playContext) {
+        set({ playing: false, position: 0, index: -1 });
+        b.playContext(`spotify:artist:${last.artistId}`).then(
+          () => void setTimeout(() => void adoptRemotePlayback(player, true), 1500),
+          () => undefined,
+        );
+        return;
+      }
       audio().pause();
       set({ playing: false, position: 0, index: -1 });
     },
@@ -390,6 +411,10 @@ export function createPlayer(
       set({ barEnabled });
     },
     /** The setting that makes the play button of a playlist or album play it after the current song; remembered. */
+    setAutoplay(autoplay: boolean) {
+      saveSettings({ autoplay });
+      set({ autoplay });
+    },
     setPlayAfterCurrent(playAfterCurrent: boolean) {
       saveSettings({ playAfterCurrent });
       set({ playAfterCurrent });

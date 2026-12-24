@@ -1,7 +1,7 @@
 import { spotifyAuth, subscribeAuth } from '../providers/spotify';
 import { player as appPlayer, type Player } from './playerStore';
 import { remoteNow } from './spotifyRemote';
-import { sdkPlayerAvailable } from './spotifyMode';
+import { sdkPlayerActive } from './spotifyMode';
 
 /**
  * Shows what already plays on the user's Spotify device (their phone or computer app) as the current song of an
@@ -15,7 +15,7 @@ export async function adoptRemotePlayback(
   onlyPlaying = false,
   now: typeof remoteNow = remoteNow,
 ): Promise<boolean> {
-  if (sdkPlayerAvailable() || spotifyAuth() !== 'signed-in') return false;
+  if (sdkPlayerActive() || spotifyAuth() !== 'signed-in') return false;
   const loaded = p.getState().index >= 0;
   // With a song loaded here, only a player with nothing to come (see `adoptUpcoming`) asks Spotify, and only about a song that plays.
   if (loaded) {

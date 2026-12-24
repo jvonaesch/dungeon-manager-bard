@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
 import { chooseDevice, chosenDevice, listDevices, type SpotifyDevice } from '../player/spotifyRemote';
-import { sdkPlayerAvailable } from '../player/spotifyMode';
+import { sdkPlayerActive, sdkPlayerAvailable, setPlayInBrowser } from '../player/spotifyMode';
 import { spotifyAuth } from '../providers/spotify';
 import { useSpotifyAuth } from './useAuth';
 
+const BROWSER = '__browser__';
+
 /**
  * Which Spotify device plays (settings). Bard controls the Spotify app or speaker the user picks; with no choice the
- * device that is active in Spotify is used. Not shown where the music plays inside Bard (browser build).
+ * device that is active in Spotify is used. A desktop browser can also play the sound itself ("This browser"); that
+ * choice (and going back from it) reloads the page, since the player and the login rights differ.
  */
 export function DevicePicker({ list = listDevices }: { list?: typeof listDevices }) {
   useSpotifyAuth();
@@ -28,8 +31,10 @@ export function DevicePicker({ list = listDevices }: { list?: typeof listDevices
     }
   }, [list]);
 
+  const here = sdkPlayerActive();
   useEffect(() => {
-    if (!signedIn) return;
+    // The devices can only be listed when controlling Spotify (the browser player's login has no right to).
+    if (!signedIn || here) return;
     let live = true;
     list().then(
       (d) => live && setDevices(d),
@@ -38,9 +43,33 @@ export function DevicePicker({ list = listDevices }: { list?: typeof listDevices
     return () => {
       live = false;
     };
-  }, [signedIn, list]);
+  }, [signedIn, here, list]);
 
-  if (sdkPlayerAvailable() || !signedIn) return null;
+  if (!signedIn) return null;
+  const switchTo = (browser: boolean) => {
+    setPlayInBrowser(browser);
+    window.location.reload();
+  };
+  if (here) {
+    return (
+      <div className="bard-card">
+        <h3>Playback device</h3>
+        <p className="bard-note">
+          The sound is made in this browser tab. To control the Spotify app on one of your devices instead, switch (you
+          log in to Spotify once more for that).
+        </p>
+        <select
+          className="bard-select"
+          aria-label="Playback device"
+          value="browser"
+          onChange={(e) => e.target.value === 'spotify' && switchTo(false)}
+        >
+          <option value="browser">This browser (Bard plays the sound)</option>
+          <option value="spotify">My Spotify app or device</option>
+        </select>
+      </div>
+    );
+  }
   const missing = chosen && !devices.some((d) => d.id === chosen);
   return (
     <div className="bard-card">
@@ -55,6 +84,7 @@ export function DevicePicker({ list = listDevices }: { list?: typeof listDevices
           aria-label="Playback device"
           value={chosen}
           onChange={(e) => {
+            if (e.target.value === BROWSER) return switchTo(true);
             setChosen(e.target.value);
             chooseDevice(e.target.value);
           }}
@@ -66,6 +96,7 @@ export function DevicePicker({ list = listDevices }: { list?: typeof listDevices
               {d.name} ({d.type}){d.active ? ' · active' : ''}
             </option>
           ))}
+          {sdkPlayerAvailable() && <option value={BROWSER}>This browser (Bard plays the sound)</option>}
         </select>
         <button type="button" className="secondary-button" disabled={busy} onClick={() => void refresh()}>
           {busy ? 'Looking…' : 'Refresh'}

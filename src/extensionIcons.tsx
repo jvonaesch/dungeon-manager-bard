@@ -7,7 +7,6 @@ import type { ReactNode } from 'react';
 export const BARD_ICONS: Record<string, ReactNode> = {
   play: <path d="M8 5.5v13l11-6.5z" />,
   // Play with a line under it: the playlist plays after the current song (the setting), instead of replacing it.
-  'play-continue': <path d="M8 4v11l10-5.5zM6 19.5h14" />,
   pause: <path d="M8.5 5v14M15.5 5v14" />,
   repeat: <path d="M17 3l4 4-4 4M3 12V10a3 3 0 013-3h15M7 21l-4-4 4-4M21 12v2a3 3 0 01-3 3H3" />,
   // Shuffle: two lines that cross (the one going down is broken where it passes behind), arrowheads at the right.

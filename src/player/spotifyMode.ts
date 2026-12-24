@@ -29,3 +29,22 @@ export function mobileBrowser(
 export function sdkPlayerAvailable(where: Platform = platform(), mobile: boolean = mobileBrowser()): boolean {
   return where === 'web' && !mobile;
 }
+
+const HERE_KEY = 'bard.spotify.here';
+
+/** Whether the user chose to let Bard play the sound itself in this browser (instead of controlling their Spotify app). */
+export const playInBrowser = (store: Pick<Storage, 'getItem'> = localStorage): boolean =>
+  store.getItem(HERE_KEY) === '1';
+export function setPlayInBrowser(on: boolean, store: Pick<Storage, 'setItem' | 'removeItem'> = localStorage): void {
+  if (on) store.setItem(HERE_KEY, '1');
+  else store.removeItem(HERE_KEY);
+}
+
+/**
+ * Whether Spotify plays inside Bard now: the browser can do it (`sdkPlayerAvailable`) and the user chose it. The default
+ * is to control the Spotify app, as Spotify's guidelines ask where its app exists: it is the app that already plays,
+ * has the user's devices, and does not take the playback away from them.
+ */
+export function sdkPlayerActive(where?: Platform, mobile?: boolean, store?: Pick<Storage, 'getItem'>): boolean {
+  return sdkPlayerAvailable(where, mobile) && playInBrowser(store);
+}

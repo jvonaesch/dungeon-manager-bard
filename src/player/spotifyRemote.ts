@@ -300,10 +300,12 @@ export function createSpotifyRemoteBackend(deps: RemoteDeps = {}): AudioBackend 
           emit({ type: 'external', url: itemUri });
           return;
         }
+        // The list is over and the device plays something else (Spotify's own recommendations): let the player decide.
+        const song = other && s?.item && s.is_playing ? itemUri : '';
         current = '';
         playing = false;
         nextRun = null;
-        emit({ type: 'ended' });
+        emit(song ? { type: 'external', url: song, ended: true } : { type: 'ended' });
       } else {
         overPolls = 0;
         basePos = position;
@@ -422,6 +424,14 @@ export function createSpotifyRemoteBackend(deps: RemoteDeps = {}): AudioBackend 
       playing = true;
       lastPoll = Date.now();
       ensureTimer();
+    },
+    async playContext(contextUri) {
+      current = '';
+      playing = false;
+      run = [];
+      nextRun = null;
+      stopPolling();
+      await putPlay({ context_uri: contextUri });
     },
     release() {
       // Bard lets go of the device: the music goes on there, Bard no longer controls or watches it.

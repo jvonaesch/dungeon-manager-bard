@@ -71,7 +71,7 @@ describe('Spotify remote backend', () => {
     expect(events).toContainEqual({ type: 'time', position: 4, duration: 180 });
     state = { is_playing: false, progress_ms: 0, item: { uri: 'spotify:track:a', duration_ms: 180000 } };
     await wait();
-    expect(events.filter((e) => e.type === 'ended')).toHaveLength(1);
+    expect(events.filter((e) => e.type === 'ended' || e.type === 'external')).toHaveLength(1);
   });
 
   it('counts another song or nothing playing as ended, a pause in the middle as not', async () => {
@@ -84,10 +84,10 @@ describe('Spotify remote backend', () => {
     backend.load('spotify:track:a');
     await backend.play();
     await wait();
-    expect(events.some((e) => e.type === 'ended')).toBe(false);
+    expect(events.some((e) => e.type === 'ended' || e.type === 'external')).toBe(false);
     state = { is_playing: true, progress_ms: 1000, item: { uri: 'spotify:track:other', duration_ms: 1000 } };
     await wait();
-    expect(events.filter((e) => e.type === 'ended')).toHaveLength(1);
+    expect(events.filter((e) => e.type === 'ended' || e.type === 'external')).toHaveLength(1);
   });
 
   it('throws the readable error when starting fails', async () => {
@@ -237,10 +237,10 @@ describe('Spotify remote backend: a run of songs', () => {
     now = 'spotify:track:b';
     await wait(40);
     expect(events).toContainEqual({ type: 'advanced', url: 'spotify:track:b' });
-    expect(events.some((e) => e.type === 'ended')).toBe(false);
+    expect(events.some((e) => e.type === 'ended' || e.type === 'external')).toBe(false);
     now = 'spotify:track:zzz'; // something else was started on the device
     await wait(40);
-    expect(events.some((e) => e.type === 'ended')).toBe(true);
+    expect(events.some((e) => e.type === 'ended' || e.type === 'external')).toBe(true);
     playing = false;
   });
 
@@ -376,7 +376,7 @@ describe('Spotify remote backend: a changed run waits for the end of the song', 
     t.backend.reloadRun?.(['spotify:track:a'], 0.03);
     t.setNow('spotify:track:b');
     await wait(700);
-    expect(t.events.some((e) => e.type === 'ended')).toBe(true);
+    expect(t.events.some((e) => e.type === 'ended' || e.type === 'external')).toBe(true);
     expect(puts(t.calls)).toHaveLength(1);
   });
 
@@ -416,7 +416,7 @@ describe('Spotify remote backend: no false ends', () => {
     t.backend.load('spotify:track:a');
     await t.backend.play();
     await wait(60);
-    expect(t.events.some((e) => e.type === 'ended')).toBe(false);
+    expect(t.events.some((e) => e.type === 'ended' || e.type === 'external')).toBe(false);
   });
 
   it('waits after a play command while the device still shows the old song, but not for another song', async () => {
@@ -427,10 +427,10 @@ describe('Spotify remote backend: no false ends', () => {
     t.backend.load('spotify:track:a');
     await t.backend.play();
     await wait(60);
-    expect(t.events.some((e) => e.type === 'ended')).toBe(false); // still shows the old song
+    expect(t.events.some((e) => e.type === 'ended' || e.type === 'external')).toBe(false); // still shows the old song
     shown = 'spotify:track:other'; // a skip made in the Spotify app, or a short song that is over
     await wait(80);
-    expect(t.events.some((e) => e.type === 'ended')).toBe(true);
+    expect(t.events.some((e) => e.type === 'ended' || e.type === 'external')).toBe(true);
   });
 
   it('needs the end to be reported twice', async () => {
@@ -439,7 +439,7 @@ describe('Spotify remote backend: no false ends', () => {
     t.backend.load('spotify:track:a');
     await t.backend.play();
     await wait(80);
-    expect(t.events.some((e) => e.type === 'ended')).toBe(false);
+    expect(t.events.some((e) => e.type === 'ended' || e.type === 'external')).toBe(false);
   });
 });
 
@@ -468,7 +468,7 @@ describe('Spotify remote backend: skipping back quickly', () => {
     await backend.play();
     await wait(80);
     expect(events.some((e) => e.type === 'advanced')).toBe(false);
-    expect(events.some((e) => e.type === 'ended')).toBe(false);
+    expect(events.some((e) => e.type === 'ended' || e.type === 'external')).toBe(false);
   });
 });
 
@@ -503,7 +503,7 @@ describe('Spotify remote backend: the device went on while Bard was away', () =>
     await d.backend.play();
     await wait(80);
     expect(d.events).toContainEqual({ type: 'external', url: t('zzz') });
-    expect(d.events.some((e) => e.type === 'ended')).toBe(false);
+    expect(d.events.some((e) => e.type === 'ended' || (e.type === 'external' && e.ended))).toBe(false);
     const plays = d.calls.filter((c) => c.path.startsWith('/me/player/play'));
     expect(plays).toHaveLength(1); // Bard sent nothing after the start
   });
@@ -513,7 +513,7 @@ describe('Spotify remote backend: the device went on while Bard was away', () =>
     d.backend.loadRun?.([t('a')]);
     await d.backend.play();
     await wait(80);
-    expect(d.events.some((e) => e.type === 'ended')).toBe(true);
+    expect(d.events.some((e) => e.type === 'external' && e.ended)).toBe(true);
   });
 
   it('sends a waiting run from the song the device is on, without going back', async () => {

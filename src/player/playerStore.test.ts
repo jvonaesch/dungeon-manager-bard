@@ -41,6 +41,28 @@ describe('player', () => {
     expect(p.getState().playing).toBe(false);
   });
 
+  it('asks Spotify to go on with the artist when the list is over (and only then)', async () => {
+    const f = fake();
+    const contexts: string[] = [];
+    f.backend.playContext = async (c) => void contexts.push(c);
+    const p = createPlayer(() => f.backend, plainOrderStorage());
+    await p.playQueue([{ ...t(1), artistId: 'a1' }]);
+    f.emit({ type: 'ended' });
+    expect(contexts).toEqual(['spotify:artist:a1']);
+    expect(p.getState().index).toBe(-1);
+    expect(f.log).not.toContain('pause');
+    // Skipping past the last song asks for it too.
+    await p.playQueue([{ ...t(1), artistId: 'a2' }]);
+    p.next();
+    expect(contexts).toEqual(['spotify:artist:a1', 'spotify:artist:a2']);
+    // With the setting off the player just stops.
+    p.setAutoplay(false);
+    await p.playQueue([{ ...t(1), artistId: 'a1' }]);
+    f.emit({ type: 'ended' });
+    expect(contexts).toHaveLength(2);
+    expect(f.log).toContain('pause');
+  });
+
   it('repeats one or all', async () => {
     const f = fake();
     const p = createPlayer(() => f.backend, plainOrderStorage());

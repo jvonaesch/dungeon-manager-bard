@@ -60,7 +60,7 @@ export function Panel({
   onOpen: () => void;
   onPlay?: () => void;
   /** The play button's icon: another one while a playlist plays after the current song (the setting). */
-  playIcon?: 'bard.play' | 'bard.play-continue';
+  playIcon?: 'bard.play' | 'bard.play-after';
   /** A control shown on the panel's corner while it is hovered (move to a folder). */
   menu?: ReactNode;
   /** Shows a pin on the cover (pinning itself is in the right-click menu). */
@@ -80,7 +80,7 @@ export function Panel({
               type="button"
               className="mana-button bard-panel__play"
               aria-label={`Play ${item.title}`}
-              title={playIcon === 'bard.play-continue' ? 'Play after the current song' : undefined}
+              title={playIcon === 'bard.play-after' ? 'Play after the current song' : undefined}
               onClick={onPlay}
             >
               <AppIcon name={playIcon} />
@@ -219,7 +219,7 @@ export function FolderView({
   const { lists, error } = useLists(['playlist'], api, cache, spotifyAuth() === 'signed-in');
   const items = lists.playlist;
   const playItem = usePlayItem(p, api, setPlayError);
-  const playIcon = usePlayer(p).playAfterCurrent ? 'bard.play-continue' : 'bard.play';
+  const playIcon = usePlayer(p).playAfterCurrent ? 'bard.play-after' : 'bard.play';
   const queueItem = useQueueItem(p, api, setPlayError);
   const folder = data.folders.find((x) => x.id === id);
   if (!folder) {
@@ -274,7 +274,7 @@ export function FolderView({
               showContextMenu(e, item.title, () => [
                 { label: 'Open', icon: 'arrow-right', onSelect: () => n.go({ page: 'collection', item }) },
                 'separator',
-                { label: 'Play', icon: 'bard.play', onSelect: () => void playItem(item) },
+                { label: 'Play now', icon: 'bard.play', onSelect: () => void playItem(item, true) },
                 {
                   label: 'Play after current song',
                   icon: 'bard.play-after',
@@ -329,7 +329,7 @@ export function Library({
   const kinds = kind === 'all' ? ALL_KINDS : [kind];
   const { lists, error: listError, loading } = useLists(kinds, api, cache, ready);
   const playItem = usePlayItem(p, api, setPlayError);
-  const playIcon = usePlayer(p).playAfterCurrent ? 'bard.play-continue' : 'bard.play';
+  const playIcon = usePlayer(p).playAfterCurrent ? 'bard.play-after' : 'bard.play';
   const queueItem = useQueueItem(p, api, setPlayError);
 
   if (!signedIn) {
@@ -387,7 +387,7 @@ export function Library({
             ? []
             : [
                 'separator' as const,
-                { label: 'Play', icon: 'bard.play', onSelect: () => void playItem(item) },
+                { label: 'Play now', icon: 'bard.play', onSelect: () => void playItem(item, true) },
                 {
                   label: 'Play after current song',
                   icon: 'bard.play-after',

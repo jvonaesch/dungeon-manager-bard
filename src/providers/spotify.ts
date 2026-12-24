@@ -1,5 +1,5 @@
 import { beginOAuth, oauthRedirectUri } from '@dungeon-manager/host';
-import { sdkPlayerAvailable } from '../player/spotifyMode';
+import { sdkPlayerActive } from '../player/spotifyMode';
 import { hasConsented } from './consent';
 import type { MusicProvider, ProviderAuth } from '../player/types';
 
@@ -36,7 +36,7 @@ export function scopesFor(sdk: boolean): string[] {
 }
 
 /** The scopes of this build's playback mode. */
-export const neededScopes = (): string[] => scopesFor(sdkPlayerAvailable());
+export const neededScopes = (): string[] => scopesFor(sdkPlayerActive());
 
 const KEY = 'bard.spotify';
 
